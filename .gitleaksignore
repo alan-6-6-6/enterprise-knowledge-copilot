@@ -1,0 +1,2 @@
+# 测试用假密钥：PR #26 闸门反向测试 B 误合并的历史提交 1dd6ebf 中的伪造通用密钥串，文件已由 PR #27 回退；仅豁免该条历史指纹
+1dd6ebfe531a51212d918294791e8bb226b5214a:tests/fake-secret-fixture.txt:generic-api-key:2
