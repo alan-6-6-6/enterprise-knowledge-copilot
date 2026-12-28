@@ -50,17 +50,31 @@ CI 失败时查根因，不得绕过检查；开发环境不提供生产密钥�
 
 ## 技能对照表（第 0.5 步开工自检）
 
-技能文件根目录：`~/.codebuddy/skills/<name>/SKILL.md`（开工时已逐项核对存在）。
+技能文件根目录：仓库内相对路径 `.codebuddy/skills/<name>/SKILL.md`（项目级技能，随仓库提交，新会话可读；来源与版本见 `.codebuddy/skills/SOURCES.md`）。
 本工具无法自动调用 slash command 时，按表直接读取对应 `SKILL.md` 执行，并提示用户手动输入相应命令。
 
 | 步骤 | 先读哪个技能文件 | 备注 |
 | --- | --- | --- |
-| 0. 准备 | `setup-matt-pocock-skills/SKILL.md`、`triage/SKILL.md` | `/setup-matt-pocock-skills` 需用户手动输入一次 |
-| 1. 需求讨论 | `brainstorming/SKILL.md` | 每次只问一个最关键的问题 |
+| 0. 准备 | `.codebuddy/skills/setup-matt-pocock-skills/SKILL.md`、`.codebuddy/skills/triage/SKILL.md` | `/setup-matt-pocock-skills` 需用户手动输入一次；命令不可用时直接读其 `SKILL.md` 执行 |
+| 1. 需求讨论 | `.codebuddy/skills/brainstorming/SKILL.md` | 每次只问一个最关键的问题 |
 | 1.5 界面定样 | 本文件「界面关卡」 | 无对应技能文件 |
-| 2. 需求文档与总 Issue | `brainstorming/SKILL.md` + 本文件「信息出处」 | 沿用已确认设计，不重复提问 |
-| 3. 拆分任务 | `to-tickets/SKILL.md`、`triage/SKILL.md` | 发布时加 `ready-for-agent` 标签 |
-| 4. 自动实现 | `subagent-driven-development/SKILL.md` → `writing-plans/SKILL.md`、`using-git-worktrees/SKILL.md`、`test-driven-development/SKILL.md`、`requesting-code-review/SKILL.md`、`receiving-code-review/SKILL.md`、`verification-before-completion/SKILL.md`、`finishing-a-development-branch/SKILL.md` | 按单张 Issue 依次执行 |
-| 5. 最终验收 | `verification-before-completion/SKILL.md` + 本文件「界面关卡」 | 新 Agent 逐条核对 AC |
+| 2. 需求文档与总 Issue | `.codebuddy/skills/brainstorming/SKILL.md` + 本文件「信息出处」 | 沿用已确认设计，不重复提问 |
+| 3. 拆分任务 | `.codebuddy/skills/to-tickets/SKILL.md`、`.codebuddy/skills/triage/SKILL.md` | 发布时加 `ready-for-agent` 标签 |
+| 4. 自动实现 | `.codebuddy/skills/subagent-driven-development/SKILL.md` → `.codebuddy/skills/writing-plans/SKILL.md`、`.codebuddy/skills/using-git-worktrees/SKILL.md`、`.codebuddy/skills/test-driven-development/SKILL.md`、`.codebuddy/skills/requesting-code-review/SKILL.md`、`.codebuddy/skills/receiving-code-review/SKILL.md`、`.codebuddy/skills/verification-before-completion/SKILL.md`、`.codebuddy/skills/finishing-a-development-branch/SKILL.md` | 按单张 Issue 依次执行 |
+| 5. 最终验收 | `.codebuddy/skills/verification-before-completion/SKILL.md` + 本文件「界面关卡」 | 新 Agent 逐条核对 AC |
 
 只能由用户手动调用的命令：`/setup-matt-pocock-skills`（到时提示用户输入）。
+
+## Agent skills
+
+### Issue tracker
+
+Issues 存放在本仓库的 GitHub Issues（使用 GitHub API 或 `gh` CLI）。See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+使用五类默认 triage 标签：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+单上下文布局（根目录 `GLOSSARY.md` + `docs/adr/`）。See `docs/agents/domain.md`.
