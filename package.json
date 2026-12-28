@@ -1,0 +1,19 @@
+{
+  "name": "enterprise-knowledge-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome side-panel summary extension with local fixed rules",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:rules": "node --test tests/rules.smoke.test.js",
+    "test:browser": "node --test tests/browser.smoke.test.js",
+    "build": "node scripts/build.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0",
+    "playwright": "^1.52.0"
+  }
+}
