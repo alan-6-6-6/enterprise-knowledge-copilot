@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>企业知识 Copilot 侧边栏摘要</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="panel">
+    <div class="toolbar">
+      <button id="read-btn" class="btn on" type="button">读取当前页面</button>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="scroll" id="content">
+      <div class="card src-card" id="source-card">
+        <div class="src-head">
+          <span class="src-label">读取来源（已读取的页面）</span>
+          <span class="src-time" id="source-time"></span>
+        </div>
+        <div class="src-title" id="source-title"></div>
+        <div class="src-url" id="source-url"></div>
+      </div>
+
+      <div class="card topic-card">
+        <span class="topic-label">页面主题</span>
+        <span class="topic" id="topic-line"></span>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><span class="dot" style="background:#dc2626"></span>关键要点</div>
+        <div class="sec-body">
+          <ul id="key-points"></ul>
+          <div class="extra" id="key-points-extra"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><span class="dot" style="background:#7c3aed"></span>数字与时间</div>
+        <div class="sec-body">
+          <ul id="numbers"></ul>
+          <div class="extra" id="numbers-extra"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><span class="dot" style="background:#b45309"></span>下一步</div>
+        <div class="sec-body">
+          <ul id="next-steps"></ul>
+          <div class="extra" id="next-steps-extra"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="meta" id="foot-meta">摘要已生成 · 可点击复制</div>
+      <button id="copy-btn" class="btn on" type="button">复制摘要</button>
+    </div>
+  </div>
+  <script src="demo-summary.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

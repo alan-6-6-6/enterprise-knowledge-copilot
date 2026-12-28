@@ -11,6 +11,15 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 if (manifest.manifest_version !== 3) {
   throw new Error('manifest.json must declare manifest_version 3');
 }
+const entryFiles = [
+  manifest.side_panel && manifest.side_panel.default_path,
+  manifest.background && manifest.background.service_worker
+].filter(Boolean);
+for (const rel of entryFiles) {
+  if (!fs.existsSync(path.join(SRC, rel))) {
+    throw new Error(`manifest 引用的文件不存在: ${rel}`);
+  }
+}
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
