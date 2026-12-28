@@ -3,10 +3,16 @@
 本项目按《AI 开发策略：Superpowers + GitHub Issues》**标准档**执行。
 **本文件规定的确认点、信息出处规则与安全底线，优先于各技能默认的停顿点和保存位置。**
 
+## 开工必读
+
+- `docs/dev-strategy.md`：完整《AI 开发策略：Superpowers + GitHub Issues》原文，**每次开工必读**，是流程的唯一出处；本文件是它的项目级落地摘要，冲突时以 `docs/dev-strategy.md` 为准。
+- `docs/brief.md`：只是需求讨论的输入，不作为需求依据；需求以 `docs/superpowers/specs/` 为准。
+
 ## 信息出处（每类信息只留一处）
 
 | 信息 | 唯一出处 | 其他地方怎么用 |
 | --- | --- | --- |
+| 完整开发策略 | `docs/dev-strategy.md` | 开工必读，本文件与 Issue/PR 只引用 |
 | 需求与验收标准（AC） | `docs/superpowers/specs/` | 只引用编号或放链接 |
 | 界面样式 | `docs/design/` | Issue 和 PR 只放链接 |
 | 任务内容与进度 | GitHub 任务 Issue | 不另存任务清单或总计划 |
