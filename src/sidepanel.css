@@ -85,4 +85,15 @@ li.constraint {
 .stale-banner strong { display: block; margin-bottom: 2px; }
 .stale-badge { display: inline-block; background: #d97706; color: #fff; border-radius: 3px; padding: 0 5px; font-size: 10px; margin-left: 4px; }
 .dim { opacity: .55; }
+.state-block { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 12px; margin-bottom: 8px; background: #fff; }
+.state-title { font-weight: 700; font-size: 12px; color: #111827; }
+.state-sub { color: #6b7280; font-size: 10.5px; margin-top: 3px; overflow-wrap: anywhere; }
+.error-block { background: #fef2f2; border: 1px solid #fecaca; border-left: 3px solid #dc2626; }
+.error-block .state-title { color: #991b1b; }
+.retry-btn { margin-top: 8px; border: 0; border-radius: 6px; padding: 5px 10px; font-size: 11px;
+  font-weight: 700; font-family: inherit; cursor: pointer; background: #dc2626; color: #fff; }
+.skeleton { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.skeleton span { display: block; height: 8px; border-radius: 4px; background: #e5e7eb; opacity: .8; }
+.skeleton span:nth-child(2) { width: 82%; }
+.skeleton span:nth-child(3) { width: 64%; }
 [hidden] { display: none !important; }

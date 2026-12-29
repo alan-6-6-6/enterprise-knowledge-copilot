@@ -15,6 +15,20 @@
 
     <div class="scroll" id="content">
       <div class="stale-banner" id="stale-banner" hidden><strong>当前标签页已切换，</strong><div id="stale-text"></div><span class="stale-badge">旧摘要</span></div>
+      <div class="state-block loading-block" id="loading-block" hidden>
+        <div class="state-title">正在读取当前页面…</div>
+        <div class="state-sub">权限已授权，正在读取标题、网址与正文可见文字</div>
+        <div class="skeleton"><span></span><span></span><span></span></div>
+      </div>
+      <div class="state-block error-block" id="error-block" hidden>
+        <div class="state-title">读取失败，请重试。</div>
+        <div class="state-sub">脚本出错或读取超时（5 秒），已结束加载</div>
+        <button id="retry-btn" class="retry-btn" type="button">重试</button>
+      </div>
+      <div class="state-block message-block" id="message-block" hidden>
+        <div class="state-title" id="message-title"></div>
+        <div class="state-sub" id="message-sub"></div>
+      </div>
       <div class="card src-card" id="source-card">
         <div class="src-head">
           <span class="src-label">读取来源（已读取的页面）</span>
