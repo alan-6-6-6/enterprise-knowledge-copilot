@@ -72,7 +72,8 @@ test('真实浏览器侧边栏：点击才授权与注入，渲染当前页标�
     assert.deepEqual(calls.map((c) => c[0]), ['contains', 'request', 'tabs.query', 'scripting.executeScript']);
     assert.match(await page.locator('#source-title').textContent(), /员工差旅报销管理办法 - 制度库/);
     assert.match(await page.locator('#source-url').textContent(), /01-noise-filter\.html/);
-    assert.match(await page.locator('#raw-text').textContent(), /为规范出差费用报销/);
+    assert.equal(await page.locator('#raw-card').isHidden(), true);
+    assert.equal(await page.locator('#next-steps-extra').textContent(), '原文未写明具体下一步，请查看页面原文确认。');
     assert.deepEqual(externalRequests, [], '不得发起外部网络请求');
     await context.close();
   } finally {

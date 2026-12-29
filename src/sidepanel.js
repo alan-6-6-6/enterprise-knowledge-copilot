@@ -69,6 +69,17 @@
     document.getElementById('raw-text').textContent = text;
   }
 
+  // 规则逐张接入：当前仅「下一步」由固定规则产出，其余栏暂用空态固定提示
+  function renderSummary(page) {
+    const next = window.SummaryRules.buildNextSteps(page.text);
+    document.getElementById('topic-line').textContent = page.title || '未能识别页面主题。';
+    renderList('key-points', 'key-points-extra', [], '未提取到关键要点，请查看原文。');
+    renderList('numbers', 'numbers-extra', [], '未发现数字或时间信息。');
+    renderList('next-steps', 'next-steps-extra', next.items, next.extra);
+    setSummaryVisible(true);
+    document.getElementById('raw-card').hidden = true;
+  }
+
   function setSource(source) {
     document.getElementById('source-time').textContent = source.readAt || '';
     document.getElementById('source-title').textContent = source.title || '';
@@ -98,10 +109,19 @@
         return;
       }
       const page = await window.PageReader.readCurrentTab();
+      if (!page.text || !page.text.trim()) {
+        setSummaryVisible(false);
+        document.getElementById('raw-card').hidden = false;
+        setSource(page);
+        setRawText('当前页面没有可读取的正文内容。');
+        showStatus('', false);
+        setCopyEnabled(false, '空内容 · 复制不可用');
+        return;
+      }
       setSource(page);
-      setRawText(page.text || '当前页面没有可读取的正文内容。');
+      renderSummary(page);
       showStatus('', false);
-      setCopyEnabled(false, '已读取正文 · 摘要规则待接入');
+      setCopyEnabled(false, '摘要规则接入中 · 复制不可用');
     } catch (err) {
       const message = err && err.code === 'UNREADABLE_PAGE'
         ? '当前页面不能读取'
