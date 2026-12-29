@@ -13,9 +13,14 @@
     if (!sticky) statusTimer = setTimeout(() => { statusEl.textContent = ''; }, 2500);
   }
 
-  function renderList(listId, extraId, items, extraText) {
+  function renderList(listId, extraId, items, extraText, prefixLines) {
     const ul = document.getElementById(listId);
     ul.replaceChildren();
+    for (const line of prefixLines || []) {
+      const li = document.createElement('li');
+      li.appendChild(document.createTextNode(line));
+      ul.appendChild(li);
+    }
     for (const item of items) {
       const li = document.createElement('li');
       if (item.constraint) {
@@ -69,14 +74,15 @@
     document.getElementById('raw-text').textContent = text;
   }
 
-  // 规则逐张接入：当前「页面主题、关键要点、下一步」由固定规则产出，数字与时间暂用空态固定提示
+  // 四部分固定规则齐备，按 C 版顺序渲染
   function renderSummary(page) {
     const rules = window.SummaryRules;
     const key = rules.buildKeyPoints(page);
+    const nums = rules.buildNumbers(page);
     const next = rules.buildNextSteps(page.text);
     document.getElementById('topic-line').textContent = rules.buildTopic(page);
     renderList('key-points', 'key-points-extra', key.items, key.extra);
-    renderList('numbers', 'numbers-extra', [], '未发现数字或时间信息。');
+    renderList('numbers', 'numbers-extra', nums.items, nums.extra, nums.meta);
     renderList('next-steps', 'next-steps-extra', next.items, next.extra);
     setSummaryVisible(true);
     document.getElementById('raw-card').hidden = true;

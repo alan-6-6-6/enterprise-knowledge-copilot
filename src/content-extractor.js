@@ -74,7 +74,9 @@
       const listItems = [];
       let inline = '';
       function flush() {
-        const text = inline.replace(/\s+/g, ' ').trim();
+        // 保留全角空格（如「发布日期：…　生效日期：…」），其余空白归一为半角空格
+        const text = inline.replace(/\u3000/g, '\uE000').replace(/\s+/g, ' ').trim()
+          .replace(/\uE000/g, '\u3000');
         if (text) lines.push(text);
         inline = '';
       }

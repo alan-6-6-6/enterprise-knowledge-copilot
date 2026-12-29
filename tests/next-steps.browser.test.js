@@ -48,6 +48,13 @@ test('AC-27 / AC-34 / AC-31：真实 Chromium 读取 01 与 04 后侧边栏渲�
           '一线城市住宿每晚上限 600 元，其他城市每晚上限 400 元。'
         ]);
         assert.equal(await panel.locator('#key-points-extra').textContent(), '另有 3 条要点，请查看原文');
+        const nums = (await panel.locator('#numbers li').allTextContents()).map((s) => s.replace(/^重点/, ''));
+        assert.equal(nums[0], '发布日期：2026-11-02\u3000生效日期：2026-12-01');
+        assert.equal(nums.length, 6);
+        assert.equal(nums[5], '出差补贴按自然日计算，每日 120 元。');
+        assert.equal(await panel.locator('#numbers-extra').textContent(), '另有 1 条相关要求，请查看原文');
+      } else {
+        assert.equal(await panel.locator('#numbers-extra').textContent(), '未发现数字或时间信息。');
       }
       assert.equal(await panel.locator('#raw-card').isHidden(), true, `${name} 不应显示原始正文卡片`);
       await panel.close();
