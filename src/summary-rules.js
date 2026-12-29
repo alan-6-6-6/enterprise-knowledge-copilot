@@ -148,7 +148,31 @@
     };
   }
 
+  // 复制文本：标题 + 网址 + 四部分，顺序与文字均与屏幕一致，不含徽标文字
+  function buildCopyText(page, summary) {
+    const lines = [];
+    lines.push(`标题：${(page && page.title) || ''}`);
+    lines.push(`网址：${(page && page.url) || ''}`);
+    lines.push('');
+    lines.push('页面主题');
+    lines.push((summary && summary.topic) || '');
+    lines.push('');
+    for (const [title, part] of [
+      ['关键要点', summary && summary.key],
+      ['数字与时间', summary && summary.nums],
+      ['下一步', summary && summary.next]
+    ]) {
+      lines.push(title);
+      for (const line of (part && part.meta) || []) lines.push(line);
+      for (const item of (part && part.items) || []) lines.push(item.text);
+      if (part && part.extra) lines.push(part.extra);
+      lines.push('');
+    }
+    return lines.join('\n').trimEnd();
+  }
+
   return {
+    buildCopyText,
     EMPTY_NEXT_STEPS, EXTRA_NEXT_STEPS, EMPTY_TOPIC, EMPTY_KEY_POINTS, EXTRA_KEY_POINTS,
     EMPTY_NUMBERS, EXTRA_NUMBERS,
     ACTION, NEG, PROHIBIT, SCOPE,

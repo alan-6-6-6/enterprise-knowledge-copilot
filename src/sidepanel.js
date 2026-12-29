@@ -6,6 +6,7 @@
   const readBtn = document.getElementById('read-btn');
   const copyBtn = document.getElementById('copy-btn');
   let statusTimer = null;
+  let currentCopy = null;
 
   function showStatus(text, sticky) {
     if (statusTimer) clearTimeout(statusTimer);
@@ -74,18 +75,20 @@
     document.getElementById('raw-text').textContent = text;
   }
 
-  // 四部分固定规则齐备，按 C 版顺序渲染
+  // 四部分固定规则齐备，按 C 版顺序渲染；复制文本与屏幕内容同源
   function renderSummary(page) {
     const rules = window.SummaryRules;
     const key = rules.buildKeyPoints(page);
     const nums = rules.buildNumbers(page);
     const next = rules.buildNextSteps(page.text);
-    document.getElementById('topic-line').textContent = rules.buildTopic(page);
+    const topic = rules.buildTopic(page);
+    document.getElementById('topic-line').textContent = topic;
     renderList('key-points', 'key-points-extra', key.items, key.extra);
     renderList('numbers', 'numbers-extra', nums.items, nums.extra, nums.meta);
     renderList('next-steps', 'next-steps-extra', next.items, next.extra);
     setSummaryVisible(true);
     document.getElementById('raw-card').hidden = true;
+    currentCopy = rules.buildCopyText(page, { topic, key, nums, next });
   }
 
   function setSource(source) {
@@ -107,6 +110,7 @@
 
   // 权限申请直接在按钮 click 事件里发起，不经 service worker 转发
   readBtn.addEventListener('click', async () => {
+    currentCopy = null;
     showStatus('正在读取当前页面…', true);
     setCopyEnabled(false, '读取中…');
     try {
@@ -129,7 +133,7 @@
       setSource(page);
       renderSummary(page);
       showStatus('', false);
-      setCopyEnabled(false, '摘要规则接入中 · 复制不可用');
+      setCopyEnabled(true, '摘要已生成 · 可点击复制');
     } catch (err) {
       const message = err && err.code === 'UNREADABLE_PAGE'
         ? '当前页面不能读取'
@@ -139,7 +143,16 @@
     }
   });
 
-  copyBtn.addEventListener('click', () => {
-    showStatus('摘要尚未生成，暂不可复制。', true);
+  copyBtn.addEventListener('click', async () => {
+    if (!currentCopy) {
+      showStatus('摘要尚未生成，暂不可复制。', true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(currentCopy);
+      showStatus('已复制到剪贴板', false);
+    } catch (err) {
+      showStatus('复制失败，请手动选中摘要复制', true);
+    }
   });
 })();
