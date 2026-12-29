@@ -16,7 +16,7 @@
   function safeErrorType(err) {
     const raw = (err && typeof err.code === 'string' && err.code) ||
       (err && err.name) || 'UnknownError';
-    return String(raw).replace(/[^A-Za-z0-9_]/g, '').slice(0, 40) || 'UnknownError';
+    return String(raw).replace(/[^A-Za-z0-9_: ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'UnknownError';
   }
 
   // 脱敏日志：只记事件名、状态、耗时、字符数与错误类型，不记标题/网址/正文/表单值/剪贴板内容
@@ -323,7 +323,7 @@
       logEvent('Copy', 'Ok', startedAt, { chars: currentCopy.length });
     } catch (err) {
       showStatus('复制失败，请手动选中摘要复制', true);
-      logEvent('Copy', 'Failed', startedAt, { errorType: safeErrorType(err) });
+      logEvent('Copy', 'Failed', startedAt, { errorType: `CopyFailed: ${safeErrorType(err)}` });
     }
   });
 })();

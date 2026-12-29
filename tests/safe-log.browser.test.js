@@ -32,7 +32,7 @@ test('AC-49 / AC-50：日志脱敏、无对外网络请求、无存储写入', a
       window.__deny = false;
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
-        value: { writeText: async () => { if (window.__failCopy) throw new DOMException('NotAllowedError'); } }
+        value: { writeText: async () => { if (window.__failCopy) throw new DOMException('denied', 'NotAllowedError'); } }
       });
       for (const key of ['setItem', 'removeItem', 'clear']) {
         try { localStorage[key] = (...args) => { window.__writes.push(['localStorage', key, ...args]); }; } catch (_) {}
@@ -70,6 +70,11 @@ test('AC-49 / AC-50：日志脱敏、无对外网络请求、无存储写入', a
     const allowed = new Set(['event', 'state', 'durationMs', 'chars', 'errorType']);
     assert.ok(logs.length >= 5, `应记录各事件脱敏日志，实际 ${logs.length} 条`);
     assert.ok(logs.some((l) => JSON.parse(l).state === 'PermissionDenied'), '应记录授权拒绝事件');
+    assert.ok(logs.some((l) => {
+      const rec = JSON.parse(l);
+      return rec.event === 'Copy' && rec.state === 'Failed' &&
+        rec.errorType === 'CopyFailed: NotAllowedError';
+    }), `复制失败日志应记录与需求示例一致的脱敏错误类型，实际：${logs.join(' | ')}`);
     for (const line of logs) {
       const rec = JSON.parse(line);
       for (const key of Object.keys(rec)) assert.ok(allowed.has(key), `日志含未允许字段：${key}`);
