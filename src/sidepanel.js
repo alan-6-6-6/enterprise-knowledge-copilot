@@ -12,6 +12,26 @@
   let requestId = 0;
   let activeTabId = null;
   const READ_TIMEOUT_MS = 5000;
+  const MODE_LABELS = { local: '本地摘要', enterprise: '企业后端' };
+  let mode = 'local';
+
+  // 仅读取模式选择（字符串），不写正文、摘要或密钥
+  async function loadMode() {
+    if (!IS_EXTENSION || !chrome.storage || !chrome.storage.local) return;
+    try {
+      const data = await new Promise((resolve) => {
+        const result = chrome.storage.local.get('mode', (value) => resolve(value || {}));
+        if (result && typeof result.then === 'function') {
+          result.then((value) => resolve(value || {}), () => resolve({}));
+        }
+      });
+      mode = MODE_LABELS[data.mode] ? data.mode : 'local';
+    } catch (err) {
+      mode = 'local';
+    }
+    document.getElementById('mode-label').textContent = MODE_LABELS[mode];
+  }
+  loadMode();
 
   function safeErrorType(err) {
     const raw = (err && typeof err.code === 'string' && err.code) ||
@@ -310,6 +330,14 @@
   });
 
   document.getElementById('retry-btn').addEventListener('click', () => { readBtn.click(); });
+
+  document.getElementById('settings-btn').addEventListener('click', () => {
+    if (IS_EXTENSION && chrome.runtime && chrome.runtime.openOptionsPage) {
+      chrome.runtime.openOptionsPage();
+    } else {
+      showStatus('演示模式：请在已加载的扩展中打开设置页', true);
+    }
+  });
 
   copyBtn.addEventListener('click', async () => {
     const startedAt = Date.now();

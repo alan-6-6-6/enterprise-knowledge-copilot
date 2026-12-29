@@ -13,8 +13,10 @@ test('MV3 清单声明侧边栏入口与改良版 C 权限', () => {
   assert.equal(MANIFEST.manifest_version, 3);
   assert.equal(MANIFEST.side_panel.default_path, 'sidepanel.html');
   assert.ok(MANIFEST.action, '应声明 action 以便点击图标打开侧边栏');
-  assert.deepEqual(MANIFEST.permissions, ['sidePanel', 'scripting']);
+  assert.deepEqual(MANIFEST.permissions, ['sidePanel', 'scripting', 'storage']);
   assert.deepEqual(MANIFEST.optional_host_permissions, ['<all_urls>']);
+  assert.equal(MANIFEST.options_ui.page, 'options.html');
+  assert.equal(MANIFEST.options_ui.open_in_tab, true);
 });
 
 test('骨架纯结构：读取按钮、四部分顺序、来源卡片与复制按钮文案', () => {

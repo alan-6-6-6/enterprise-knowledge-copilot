@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enterprise Knowledge Copilot 设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="page">
+    <h1>摘要模式设置</h1>
+    <p class="intro">选择摘要生成方式。本地摘要为默认模式，全程不联网；企业后端模式仅在您明确确认后发送内容。</p>
+
+    <form class="card" id="mode-form">
+      <div class="card-title">摘要模式</div>
+      <label class="option" for="mode-local">
+        <input type="radio" name="mode" id="mode-local" value="local" checked>
+        <span>
+          <strong>本地摘要（默认）</strong>
+          <small>在浏览器本地用固定规则生成四部分摘要，不联网、不上传任何页面内容。</small>
+        </span>
+      </label>
+      <label class="option" for="mode-enterprise">
+        <input type="radio" name="mode" id="mode-enterprise" value="enterprise">
+        <span>
+          <strong>企业后端</strong>
+          <small>先生成本地摘要；点「生成 AI 摘要」并预览确认后，才发往本机后端调用大模型。内容会发给第三方模型服务商。</small>
+        </span>
+      </label>
+      <div class="status" id="options-status" role="status" aria-live="polite"></div>
+    </form>
+
+    <p class="note">设置仅保存模式选择，不保存正文、摘要或密钥；重启浏览器后仍然有效。</p>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>
