@@ -69,9 +69,10 @@
       err.code = 'UNREADABLE_PAGE';
       throw err;
     }
+    const extractFn = (window.ContentExtractor && window.ContentExtractor.extractArticle) || extractVisiblePageText;
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: extractVisiblePageText
+      func: extractFn
     });
     const first = results && results[0];
     if (!first || first.error) {
@@ -79,12 +80,16 @@
       err.code = 'READ_FAILED';
       throw err;
     }
-    const text = first.result && first.result.text ? first.result.text : '';
+    const payload = first.result || {};
+    const text = typeof payload === 'string' ? payload : (payload.text || '');
     return {
-      title: tab.title || '',
+      title: tab.title || payload.title || '',
       url: tab.url,
       text,
-      readAt: formatTime(new Date())
+      readAt: formatTime(new Date()),
+      selection: payload.selection || '',
+      reason: payload.reason || '',
+      charCount: payload.charCount !== undefined ? payload.charCount : text.replace(/\s+/g, '').length
     };
   }
 
