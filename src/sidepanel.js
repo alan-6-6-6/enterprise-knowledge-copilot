@@ -160,16 +160,30 @@
       .forEach((el) => el.classList.toggle('dim', dimmed));
   }
 
+  function hasVisibleSummary() {
+    return Boolean(source) && Array.from(document.querySelectorAll('.topic-card, .summary-card'))
+      .some((el) => !el.hidden);
+  }
+
+  function clearSource() {
+    source = null;
+    stale = false;
+    document.getElementById('stale-banner').hidden = true;
+    document.getElementById('stale-text').textContent = '';
+    setDim(false);
+  }
+
   function setStale(isStale) {
     stale = isStale;
     const banner = document.getElementById('stale-banner');
-    banner.hidden = !isStale;
-    if (isStale && source) {
+    const showOldSummary = isStale && hasVisibleSummary();
+    banner.hidden = !showOldSummary;
+    if (showOldSummary) {
       document.getElementById('stale-text').textContent =
         `下方摘要仍属于《${source.title}》（${source.url}），点击『读取当前页面』更新`;
     }
-    setDim(isStale);
-    if (isStale) setCopyEnabled(false, '旧摘要 · 复制不可用');
+    setDim(showOldSummary);
+    if (isStale) setCopyEnabled(false, showOldSummary ? '旧摘要 · 复制不可用' : '尚未生成摘要 · 复制不可用');
     else if (currentCopy) setCopyEnabled(true, '摘要已生成 · 可点击复制');
   }
 
@@ -186,7 +200,11 @@
   }
 
   if (chrome.tabs && chrome.tabs.onActivated && chrome.tabs.onUpdated) {
-    chrome.tabs.onActivated.addListener(() => { syncCurrentTab(); });
+    chrome.tabs.onActivated.addListener((activeInfo) => {
+      // 同步记录当前标签页，避免等待 tabs.query 导致与读取完成的时序竞态
+      if (activeInfo && typeof activeInfo.tabId === 'number') activeTabId = activeInfo.tabId;
+      syncCurrentTab();
+    });
     chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       if (changeInfo && changeInfo.url && source && tabId === activeTabId) {
         syncCurrentTab();
@@ -204,6 +222,7 @@
     const myId = ++requestId;
     const startedAt = Date.now();
     let settled = false;
+    const hadSummary = hasVisibleSummary();
     currentCopy = null;
     stale = false;
     document.getElementById('stale-banner').hidden = true;
@@ -220,6 +239,7 @@
       if (settled || myId !== requestId) return;
       if (!granted) {
         settled = true;
+        clearSource();
         const msg = '未获得网站内容权限，无法读取当前页面。再次点击『读取当前页面』可重新申请授权。';
         showStatus(msg, true);
         showStateBlock('message', msg, '');
@@ -232,13 +252,25 @@
       if (settled || myId !== requestId) return;
       settled = true;
       if (requestedTabId !== undefined && activeTabId !== undefined && requestedTabId !== activeTabId) {
-        // 加载中已切换标签页：不把旧请求结果冒充当前页摘要
+        // 加载中已切换标签页：不把旧请求结果冒充当前页摘要，并结束加载态
         setSourceLabel('读取来源（已读取的页面）');
-        setStale(true);
+        showStatus('', false);
+        if (hadSummary) {
+          showStateBlock(null);
+          setSummaryVisible(true);
+          setStale(true);
+        } else {
+          const msg = '已切换到其他标签页，请点击『读取当前页面』更新';
+          showStatus(msg, true);
+          showStateBlock('message', msg, '');
+          setStale(false);
+          setCopyEnabled(false, '尚未生成摘要 · 复制不可用');
+        }
         logEvent('Read', 'TabSwitched', startedAt);
         return;
       }
       if (!page.text || !page.text.trim()) {
+        clearSource();
         setSource(page);
         showStatus('', false);
         showStateBlock('message', '当前页面没有可读取的正文内容。', '请换一个包含正文的页面后重试');
@@ -259,6 +291,7 @@
     } catch (err) {
       if (settled || myId !== requestId) return;
       settled = true;
+      clearSource();
       const errorType = safeErrorType(err);
       const unreadable = err && err.code === 'UNREADABLE_PAGE';
       const message = unreadable ? '当前页面不能读取' : '读取失败，请重试。';
