@@ -40,6 +40,7 @@ test('AC-55～AC-58：真实 Chromium 渲染 10 页，核对正反例、元信�
     ]);
     assert.ok(!key.includes('差旅补贴怎么计算？'));
     assert.ok(!key.includes('审批流程'));
+    assert.ok(!key.includes('差旅费用报销与凭证归档的详细规范补充说明'));
 
     const banned = panel.locator('#key-points li').filter({ hasText: '禁止拆分报销单' }).first();
     assert.equal(await banned.locator('.badge').textContent(), '重点');

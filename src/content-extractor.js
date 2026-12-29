@@ -88,7 +88,7 @@
         if (node.nodeType !== 1) return;
         const el = node;
         if (skipSubtree(el)) return;
-        if (withMeta && (el.tagName === 'H1' || el.tagName === 'H2')) {
+        if (withMeta && /^H[1-6]$/.test(el.tagName)) {
           const t = collect(el, false).text.replace(/\n/g, ' ').trim();
           if (t) headings.push({ tag: el.tagName, text: t });
         }

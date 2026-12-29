@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fixtures = require('./fixtures/extracted-text.json');
 const {
-  buildNextSteps, buildKeyPoints, buildNumbers, splitSentences
+  buildNextSteps, buildKeyPoints, buildNumbers, splitSentences, isNextStep
 } = require('../src/summary-rules.js');
 
 const T10 = fixtures['10-rule-refinements.html'];
@@ -29,6 +29,18 @@ test('AC-56：「需/需要」后接「经/在/于/先」或动作词仍进「�
     '如需在出差前申请预借款，应提前三个工作日办理。'
   ]);
   assert.ok(next.every((s) => s.endsWith('。')), '入选句均保留完整原句与原标点');
+  // 独立验证「需经/需在/需于/需先」分支：这些句子不含任何动作词、否定词或精确词组
+  const allNext = buildNextSteps(T10.text, 20).items.map((i) => i.text);
+  for (const s of [
+    '报销需经部门负责人签字。',
+    '出差需在出发前完成机票预订。',
+    '备案需于每月末前完成汇总。',
+    '系统需先通过安全检测。'
+  ]) {
+    assert.ok(splitSentences(T10.text).includes(s), `正例句应在正文中：${s}`);
+    assert.equal(isNextStep(s), true, `「需经/需在/需于/需先」应独立命中：${s}`);
+    assert.ok(allNext.includes(s), `正例句应进入下一步：${s}`);
+  }
 });
 
 test('AC-57：更新时间/更新日期按元信息行处理，不进关键要点、不占数字名额', () => {
@@ -50,6 +62,9 @@ test('AC-58：问句与形似标题独立短行不进关键要点；无标点列
   const texts = key.items.map((i) => i.text);
   assert.ok(!texts.includes('差旅补贴怎么计算？'), '问句不得进入关键要点');
   assert.ok(!texts.includes('审批流程'), '形似标题的独立短行不得进入关键要点');
+  const h3 = '差旅费用报销与凭证归档的详细规范补充说明';
+  assert.ok(T10.headings.some((h) => h.tag === 'H3' && h.text === h3), '应采集 H3 标题');
+  assert.ok(!texts.includes(h3), '长 h3 标题不得进入关键要点');
   assert.ok(texts.includes('一线城市住宿上限'), '无句末标点列表项应保留');
   const banned = key.items.find((i) => i.text === '禁止拆分报销单');
   assert.ok(banned, '含「禁止」的无标点列表项应保留');
