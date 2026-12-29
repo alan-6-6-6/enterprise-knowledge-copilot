@@ -8,10 +8,11 @@ const ROOT = path.resolve(__dirname, '..');
 const EXTRACTOR_PATH = path.join(ROOT, 'src', 'content-extractor.js');
 const PAGES = [
   '01-noise-filter.html', '02-multiple-articles.html', '03-fallback-threshold.html',
-  '04-word-boundary.html', '05-numbers.html'
+  '04-word-boundary.html', '05-numbers.html', '06-empty-key-points.html',
+  '07-cross-section-highlight.html', '08-prohibition-first.html', '09-empty-body.html'
 ];
 
-test('真实 Chromium：01～05 正文提取不读隐藏/密码/表单内容，不改原页 DOM，无外部请求', async () => {
+test('AC-7 真实 Chromium：01～09 正文提取均不读密码框、表单输入值、SHOULD_NOT_BE_READ_* 与 HIDDEN_TEXT_*', async () => {
   const { server, baseUrl } = await startServer();
   const browser = await chromium.launch({ headless: true });
   try {
@@ -23,6 +24,28 @@ test('真实 Chromium：01～05 正文提取不读隐藏/密码/表单内容，�
       });
       await page.goto(`${baseUrl}/test-pages/${name}`);
       const before = await page.evaluate(() => document.body.innerHTML);
+      // 从每个测试页实际 DOM 收集敏感标记与表单控件值
+      const secrets = await page.evaluate(() => {
+        const distinct = new Set();
+        const fieldValues = new Set();
+        const html = document.documentElement.outerHTML;
+        for (const m of html.matchAll(/SHOULD_NOT_BE_READ_\d+|HIDDEN_TEXT_[A-Z0-9_]+/g)) distinct.add(m[0]);
+        for (const el of document.querySelectorAll('input, textarea, select')) {
+          const values = [el.getAttribute('value'), el.value, el.textContent];
+          for (const v of values) {
+            if (!v || !v.trim()) continue;
+            const s = v.trim();
+            fieldValues.add(s);
+            // 密码框值不可出现；其他表单值只有足够特异时才逐字断言（避免与正文自然共现的短词混淆）
+            if (el.type === 'password' || s.length >= 4) distinct.add(s);
+          }
+          for (const attr of ['placeholder', 'aria-label']) {
+            const v = el.getAttribute(attr);
+            if (v && v.trim()) distinct.add(v.trim());
+          }
+        }
+        return { distinct: [...distinct], fieldValues: [...fieldValues] };
+      });
       await page.addScriptTag({ path: EXTRACTOR_PATH });
       const result = await page.evaluate(() => window.ContentExtractor.extractArticle(document));
       const after = await page.evaluate(() => document.body.innerHTML);
@@ -30,8 +53,15 @@ test('真实 Chromium：01～05 正文提取不读隐藏/密码/表单内容，�
       assert.equal(before, after, `${name} 不得修改原网页 DOM`);
       assert.deepEqual(external, [], `${name} 不得发起外部请求`);
       assert.ok(!/[<>]/.test(result.text), `${name} 正文应为纯文字`);
+      for (const secret of secrets.distinct) {
+        assert.ok(!result.text.includes(secret), `${name} 不得读取：${secret}`);
+      }
+      const lines = result.text.split('\n').map((l) => l.trim());
+      for (const value of secrets.fieldValues) {
+        assert.ok(!lines.includes(value), `${name} 不得把表单值作为正文行读取：${value}`);
+      }
       assert.ok(!/SHOULD_NOT_BE_READ_\d+/.test(result.text), `${name} 读到密码框`);
-      assert.ok(!/HIDDEN_TEXT_SHOULD_NOT_BE_READ_\d+/.test(result.text), `${name} 读到隐藏文字`);
+      assert.ok(!/HIDDEN_TEXT_/.test(result.text), `${name} 读到隐藏文字`);
       assert.ok(!result.text.includes('版权所有'), `${name} 读到页脚`);
       assert.equal(result.title, await page.title());
       assert.ok(result.reason.length > 0, `${name} 应记录提取理由`);
