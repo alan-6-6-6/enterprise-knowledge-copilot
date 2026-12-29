@@ -83,6 +83,7 @@
     const payload = first.result || {};
     const text = typeof payload === 'string' ? payload : (payload.text || '');
     return {
+      tabId: tab.id,
       title: tab.title || payload.title || '',
       url: tab.url,
       text,
