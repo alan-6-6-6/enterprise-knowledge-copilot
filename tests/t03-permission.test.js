@@ -79,7 +79,7 @@ test('首次点击：contains=false → request 一次 → 读取当前标签页
 
   assert.equal(document.getElementById('source-title').textContent, '员工差旅报销管理办法 - 制度库');
   assert.match(document.getElementById('source-url').textContent, /01-noise-filter\.html/);
-  assert.equal(document.getElementById('topic-line').textContent, '员工差旅报销管理办法 - 制度库');
+  assert.equal(document.getElementById('topic-line').textContent, '员工差旅报销管理办法');
   assert.equal(document.getElementById('raw-card').hidden, true);
   assert.equal(document.getElementById('next-steps-extra').textContent, '原文未写明具体下一步，请查看页面原文确认。');
   assert.ok(document.getElementById('source-time').textContent.length > 0);

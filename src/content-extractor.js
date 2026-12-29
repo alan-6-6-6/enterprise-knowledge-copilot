@@ -68,8 +68,10 @@
       return false;
     }
 
-    function collectText(root) {
+    function collect(root, withMeta) {
       const lines = [];
+      const headings = [];
+      const listItems = [];
       let inline = '';
       function flush() {
         const text = inline.replace(/\s+/g, ' ').trim();
@@ -84,6 +86,14 @@
         if (node.nodeType !== 1) return;
         const el = node;
         if (skipSubtree(el)) return;
+        if (withMeta && (el.tagName === 'H1' || el.tagName === 'H2')) {
+          const t = collect(el, false).text.replace(/\n/g, ' ').trim();
+          if (t) headings.push({ tag: el.tagName, text: t });
+        }
+        if (withMeta && el.tagName === 'LI') {
+          const t = collect(el, false).text.replace(/\n/g, ' ').trim();
+          if (t) listItems.push(t);
+        }
         const isBlock = BLOCK_TAGS.has(el.tagName);
         if (isBlock) flush();
         for (const child of el.childNodes) walk(child);
@@ -92,56 +102,61 @@
       walk(root);
       flush();
       const text = lines.join('\n');
-      return { text, charCount: text.replace(/\s+/g, '').length };
+      return {
+        text, charCount: text.replace(/\s+/g, '').length,
+        headings, listItems
+      };
+    }
+
+    function resultOf(part, selection, reason) {
+      return {
+        title: part.title, text: part.text, charCount: part.charCount,
+        headings: part.headings, listItems: part.listItems,
+        selection, reason
+      };
     }
 
     const title = rootDoc.title || '';
     const main = rootDoc.querySelector('main, [role="main"]');
     if (main && !skipSubtree(main)) {
-      const semantic = collectText(main);
+      const semantic = collect(main, true);
+      semantic.title = title;
       if (semantic.charCount >= THRESHOLD) {
-        return {
-          title, text: semantic.text, charCount: semantic.charCount,
-          selection: 'main', reason: '采用 main 语义正文区'
-        };
+        return resultOf(semantic, 'main', '采用 main 语义正文区');
       }
-      const fallback = collectText(rootDoc.body);
-      return {
-        title, text: fallback.text, charCount: fallback.charCount,
-        selection: 'fallback',
-        reason: `语义正文区 ${semantic.charCount} 字，低于 ${THRESHOLD} 字阈值，回退全页`
-      };
+      const fallback = collect(rootDoc.body, true);
+      fallback.title = title;
+      return resultOf(fallback, 'fallback',
+        `语义正文区 ${semantic.charCount} 字，低于 ${THRESHOLD} 字阈值，回退全页`);
     }
 
     const articles = Array.from(rootDoc.querySelectorAll('article')).filter((a) => !skipSubtree(a));
     if (articles.length) {
       const lines = [];
+      const headings = [];
+      const listItems = [];
       let count = 0;
       for (const article of articles) {
-        const part = collectText(article);
+        const part = collect(article, true);
         if (part.text) lines.push(part.text);
         count += part.charCount;
+        headings.push(...part.headings);
+        listItems.push(...part.listItems);
       }
       const text = lines.join('\n');
       if (count >= THRESHOLD) {
-        return {
-          title, text, charCount: count,
-          selection: 'articles', reason: `采用全部 ${articles.length} 个 article 按 DOM 顺序合并`
-        };
+        return resultOf({ title, text, charCount: count, headings, listItems },
+          'articles', `采用全部 ${articles.length} 个 article 按 DOM 顺序合并`);
       }
-      const fallback = collectText(rootDoc.body);
-      return {
-        title, text: fallback.text, charCount: fallback.charCount,
-        selection: 'fallback',
-        reason: `article 正文 ${count} 字，低于 ${THRESHOLD} 字阈值，回退全页`
-      };
+      const fallback = collect(rootDoc.body, true);
+      fallback.title = title;
+      return resultOf(fallback, 'fallback',
+        `article 正文 ${count} 字，低于 ${THRESHOLD} 字阈值，回退全页`);
     }
 
-    const fallback = collectText(rootDoc.body);
-    return {
-      title, text: fallback.text, charCount: fallback.charCount,
-      selection: 'fallback', reason: '未找到语义正文区，回退全页'
-    };
+    const fallback = collect(rootDoc.body, true);
+    fallback.title = title;
+    return resultOf(fallback, 'fallback', '未找到语义正文区，回退全页');
   }
 
   window.ContentExtractor = { extractArticle };

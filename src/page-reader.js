@@ -89,6 +89,8 @@
       readAt: formatTime(new Date()),
       selection: payload.selection || '',
       reason: payload.reason || '',
+      headings: Array.isArray(payload.headings) ? payload.headings : [],
+      listItems: Array.isArray(payload.listItems) ? payload.listItems : [],
       charCount: payload.charCount !== undefined ? payload.charCount : text.replace(/\s+/g, '').length
     };
   }
