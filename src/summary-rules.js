@@ -15,6 +15,7 @@
   const META_LINE = /^(发布日期|生效日期|更新时间|更新日期)[：:]/;
   const NUMBERED_ITEM = /^\d+[.、)]\s*/;
   const SITE_SUFFIX = /[-—|｜]\s*[^-—|｜]+$/;
+  const FOOTER_TITLE = /(ICP备|公网安备)/i;
   const EMPTY_TOPIC = '未能识别页面主题。';
   const EMPTY_KEY_POINTS = '未提取到关键要点，请查看原文。';
   const EXTRA_KEY_POINTS = (n) => `另有 ${n} 条要点，请查看原文`;
@@ -90,8 +91,14 @@
   }
 
   // 页面主题：正文首个 h1 → 首个 h2 → title 去站点后缀 → 固定提示
+  function isEligibleHeading(h) {
+    if (!h || !h.text) return false;
+    if (h.inFooter) return false;
+    return !FOOTER_TITLE.test(String(h.text));
+  }
+
   function buildTopic(page) {
-    const headings = Array.isArray(page && page.headings) ? page.headings : [];
+    const headings = (Array.isArray(page && page.headings) ? page.headings : []).filter(isEligibleHeading);
     const h1 = headings.find((h) => h.tag === 'H1' && String(h.text || '').trim());
     if (h1) return h1.text.trim();
     const h2 = headings.find((h) => h.tag === 'H2' && String(h.text || '').trim());
@@ -106,7 +113,7 @@
   function buildKeyPoints(page) {
     const text = (page && page.text) || '';
     const listItems = new Set(((page && page.listItems) || []).map((s) => String(s).trim()));
-    const headings = new Set(((page && page.headings) || []).map((h) => String(h.text || '').trim()));
+    const headings = new Set(((page && page.headings) || []).filter(isEligibleHeading).map((h) => String(h.text || '').trim()));
     const entries = splitSentencesWithMeta(text);
     const shownNext = new Set(buildNextSteps(text).items.map((i) => i.text));
     const candidates = [];
