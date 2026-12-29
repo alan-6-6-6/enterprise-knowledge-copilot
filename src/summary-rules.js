@@ -16,6 +16,18 @@
   const EMPTY_TOPIC = '未能识别页面主题。';
   const EMPTY_KEY_POINTS = '未提取到关键要点，请查看原文。';
   const EXTRA_KEY_POINTS = (n) => `另有 ${n} 条要点，请查看原文`;
+  const EMPTY_NUMBERS = '未发现数字或时间信息。';
+  const EXTRA_NUMBERS = (n) => `另有 ${n} 条相关要求，请查看原文`;
+  const VALID_NUMBER = [
+    /\d{4}-\d{1,2}-\d{1,2}/,
+    /\d{1,2}\s*月\s*\d{1,2}\s*日/,
+    /\d{1,2}[:：]\d{2}/,
+    /[¥￥]\s*\d+/,
+    /\d+(?:\.\d+)?\s*(?:元|小时|分钟|天|人|条|名|个|%|％)/,
+    /\d+\s*个工作日/,
+    /[一二三四五六七八九十两]+\s*个工作日/
+  ];
+  const REF_NUMBER = /第\s*[\d一二三四五六七八九十]+\s*[条款页节]|\d+(?:\.\d+)?\s*节/g;
 
   function splitSentences(text) {
     const out = [];
@@ -102,9 +114,45 @@
     };
   }
 
+  // 数字与时间：完整原句、按原文顺序去重，排除列表编号与条款/页码/节号，元数据行不占名额
+  function hasValidNumber(sentence) {
+    if (isHeading(sentence)) return false;
+    const withoutRefs = sentence.replace(REF_NUMBER, '');
+    return VALID_NUMBER.some((re) => re.test(withoutRefs));
+  }
+
+  function buildNumbers(page, limit) {
+    const text = typeof page === 'string' ? page : ((page && page.text) || '');
+    const max = limit === undefined ? 5 : limit;
+    const meta = [];
+    for (const raw of String(text).split('\n')) {
+      const s = raw.trim();
+      if (META_LINE.test(s)) meta.push(s);
+    }
+    const matched = [];
+    const seen = new Set();
+    for (const s of splitSentences(text)) {
+      if (!hasValidNumber(s) || seen.has(s)) continue;
+      seen.add(s);
+      matched.push({ text: s, constraint: PROHIBIT.test(s) });
+    }
+    const items = matched.slice(0, max);
+    const rest = matched.length - items.length;
+    return {
+      meta,
+      items,
+      extra: items.length === 0 && meta.length === 0
+        ? EMPTY_NUMBERS
+        : (rest > 0 ? EXTRA_NUMBERS(rest) : ''),
+      total: matched.length
+    };
+  }
+
   return {
     EMPTY_NEXT_STEPS, EXTRA_NEXT_STEPS, EMPTY_TOPIC, EMPTY_KEY_POINTS, EXTRA_KEY_POINTS,
+    EMPTY_NUMBERS, EXTRA_NUMBERS,
     ACTION, NEG, PROHIBIT, SCOPE,
-    splitSentences, isHeading, isNextStep, buildNextSteps, buildTopic, buildKeyPoints
+    splitSentences, isHeading, isNextStep, buildNextSteps, buildTopic, buildKeyPoints,
+    hasValidNumber, buildNumbers
   };
 });
