@@ -69,13 +69,15 @@ test('首次点击：contains=false → request 一次 → 读取当前标签页
   await new Promise((r) => setTimeout(r, 30));
 
   const names = calls.map((c) => c[0]);
-  assert.deepEqual(names, ['contains', 'request', 'tabs.query', 'scripting.executeScript']);
-  assert.deepEqual(Array.from(calls[0][1].origins), ['<all_urls>']);
+  assert.deepEqual(names, ['tabs.query', 'contains', 'request', 'tabs.query', 'scripting.executeScript']);
+  assert.equal(calls[0][1].active, true);
+  assert.equal(calls[0][1].currentWindow, true);
   assert.deepEqual(Array.from(calls[1][1].origins), ['<all_urls>']);
-  assert.equal(calls[2][1].active, true);
-  assert.equal(calls[2][1].currentWindow, true);
-  assert.equal(calls[3][1].target.tabId, 7);
-  assert.equal(typeof calls[3][1].func, 'function');
+  assert.deepEqual(Array.from(calls[2][1].origins), ['<all_urls>']);
+  assert.equal(calls[3][1].active, true);
+  assert.equal(calls[3][1].currentWindow, true);
+  assert.equal(calls[4][1].target.tabId, 7);
+  assert.equal(typeof calls[4][1].func, 'function');
 
   assert.equal(document.getElementById('source-title').textContent, '员工差旅报销管理办法 - 制度库');
   assert.match(document.getElementById('source-url').textContent, /01-noise-filter\.html/);
@@ -91,7 +93,7 @@ test('已授权后再点击：contains=true，不再 request，直接读当前�
   const { document } = dom.window;
   document.getElementById('read-btn').click();
   await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(calls.map((c) => c[0]), ['contains', 'tabs.query', 'scripting.executeScript']);
+  assert.deepEqual(calls.map((c) => c[0]), ['tabs.query', 'contains', 'tabs.query', 'scripting.executeScript']);
   assert.ok(!calls.some((c) => c[0] === 'request'));
   dom.window.close();
 });
@@ -101,7 +103,7 @@ test('拒绝授权：不读取页面，显示可重试提示', async () => {
   const { document } = dom.window;
   document.getElementById('read-btn').click();
   await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(calls.map((c) => c[0]), ['contains', 'request']);
+  assert.deepEqual(calls.map((c) => c[0]), ['tabs.query', 'contains', 'request']);
   assert.match(document.getElementById('status').textContent, /未获得网站内容权限/);
   assert.ok(!calls.some((c) => c[0] === 'scripting.executeScript'));
   dom.window.close();
@@ -112,14 +114,15 @@ test('换标签页再点：读到新标签页标题与网址（AC-3 / AC-13）',
     { id: 7, title: '员工差旅报销管理办法 - 制度库', url: 'http://127.0.0.1:8000/test-pages/01-noise-filter.html' },
     { id: 8, title: '帮助中心 - 三期公告合辑', url: 'http://127.0.0.1:8000/test-pages/02-multiple-articles.html' }
   ];
-  let i = 0;
-  const { dom, calls } = createExtensionDom({ granted: true, tabsResult: () => [tabs[i++]] });
+  let current = 0;
+  const { dom, calls } = createExtensionDom({ granted: true, tabsResult: () => [tabs[current]] });
   const { document } = dom.window;
   document.getElementById('read-btn').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(document.getElementById('source-title').textContent, tabs[0].title);
   assert.equal(document.getElementById('source-url').textContent, tabs[0].url);
 
+  current = 1;
   document.getElementById('read-btn').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(document.getElementById('source-title').textContent, tabs[1].title);

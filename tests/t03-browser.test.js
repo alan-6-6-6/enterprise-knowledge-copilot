@@ -69,7 +69,7 @@ test('真实浏览器侧边栏：点击才授权与注入，渲染当前页标�
     await page.locator('#read-btn').click();
     await page.waitForFunction(() => document.getElementById('source-title').textContent.length > 0);
     const calls = await page.evaluate(() => window.__calls);
-    assert.deepEqual(calls.map((c) => c[0]), ['contains', 'request', 'tabs.query', 'scripting.executeScript']);
+    assert.deepEqual(calls.map((c) => c[0]), ['tabs.query', 'contains', 'request', 'tabs.query', 'scripting.executeScript']);
     assert.match(await page.locator('#source-title').textContent(), /员工差旅报销管理办法 - 制度库/);
     assert.match(await page.locator('#source-url').textContent(), /01-noise-filter\.html/);
     assert.equal(await page.locator('#raw-card').isHidden(), true);
