@@ -1,6 +1,10 @@
 (function () {
-  const summary = window.DEMO_SUMMARY;
+  const IS_EXTENSION = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id &&
+    chrome.permissions && chrome.tabs && chrome.scripting;
   const statusEl = document.getElementById('status');
+  const footMeta = document.getElementById('foot-meta');
+  const readBtn = document.getElementById('read-btn');
+  const copyBtn = document.getElementById('copy-btn');
   let statusTimer = null;
 
   function showStatus(text, sticky) {
@@ -27,24 +31,87 @@
     document.getElementById(extraId).textContent = extraText || '';
   }
 
-  document.getElementById('source-time').textContent = summary.source.time;
-  document.getElementById('source-title').textContent = summary.source.title;
-  document.getElementById('source-url').textContent = summary.source.url;
-  document.getElementById('topic-line').textContent = summary.topic;
-  renderList('key-points', 'key-points-extra', summary.keyPoints, summary.keyPointsExtra);
-  renderList('numbers', 'numbers-extra', summary.numbers, summary.numbersExtra);
-  renderList('next-steps', 'next-steps-extra', summary.nextSteps, summary.nextStepsExtra);
+  if (!IS_EXTENSION) {
+    // 独立打开的 HTML 预览：仍按 C 版定样渲染假数据骨架
+    const summary = window.DEMO_SUMMARY;
+    document.getElementById('source-time').textContent = summary.source.time;
+    document.getElementById('source-title').textContent = summary.source.title;
+    document.getElementById('source-url').textContent = summary.source.url;
+    document.getElementById('topic-line').textContent = summary.topic;
+    renderList('key-points', 'key-points-extra', summary.keyPoints, summary.keyPointsExtra);
+    renderList('numbers', 'numbers-extra', summary.numbers, summary.numbersExtra);
+    renderList('next-steps', 'next-steps-extra', summary.nextSteps, summary.nextStepsExtra);
 
-  document.getElementById('read-btn').addEventListener('click', () => {
-    showStatus('演示模式：当前展示假数据骨架，暂未接入真实页面读取。', true);
+    readBtn.addEventListener('click', () => {
+      showStatus('演示模式：当前展示假数据骨架，暂未接入真实页面读取。', true);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.buildDemoCopyText(summary));
+        showStatus('已复制到剪贴板', false);
+      } catch (err) {
+        showStatus('复制失败，请手动选中摘要复制', true);
+      }
+    });
+    return;
+  }
+
+  // 扩展环境：真实读取链路，摘要规则尚未接入前先展示当前页标题、网址与正文
+  function setSummaryVisible(visible) {
+    document.querySelectorAll('.topic-card, .summary-card').forEach((el) => {
+      el.hidden = !visible;
+    });
+  }
+
+  function setRawText(text) {
+    document.getElementById('raw-card').hidden = false;
+    document.getElementById('raw-text').textContent = text;
+  }
+
+  function setSource(source) {
+    document.getElementById('source-time').textContent = source.readAt || '';
+    document.getElementById('source-title').textContent = source.title || '';
+    document.getElementById('source-url').textContent = source.url || '';
+  }
+
+  function setCopyEnabled(enabled, meta) {
+    copyBtn.disabled = !enabled;
+    footMeta.textContent = meta;
+    copyBtn.className = enabled ? 'btn on' : 'btn off';
+  }
+
+  setSummaryVisible(false);
+  setSource({ title: '尚未读取页面', url: '', readAt: '' });
+  setRawText('点击「读取当前页面」读取当前标签页的标题、网址与正文。');
+  setCopyEnabled(false, '尚未生成摘要 · 复制不可用');
+
+  // 权限申请直接在按钮 click 事件里发起，不经 service worker 转发
+  readBtn.addEventListener('click', async () => {
+    showStatus('正在读取当前页面…', true);
+    setCopyEnabled(false, '读取中…');
+    try {
+      const granted = await window.PageReader.ensureHostPermission();
+      if (!granted) {
+        showStatus('未获得网站内容权限，无法读取当前页面。再次点击『读取当前页面』可重新申请授权。', true);
+        setCopyEnabled(false, '未获得权限 · 复制不可用');
+        return;
+      }
+      const page = await window.PageReader.readCurrentTab();
+      setSource(page);
+      setRawText(page.text || '当前页面没有可读取的正文内容。');
+      showStatus('', false);
+      setCopyEnabled(false, '已读取正文 · 摘要规则待接入');
+    } catch (err) {
+      const message = err && err.code === 'UNREADABLE_PAGE'
+        ? '当前页面不能读取'
+        : '读取失败，请重试。';
+      showStatus(message, true);
+      setCopyEnabled(false, '读取失败 · 复制不可用');
+    }
   });
 
-  document.getElementById('copy-btn').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(window.buildDemoCopyText(summary));
-      showStatus('已复制到剪贴板', false);
-    } catch (err) {
-      showStatus('复制失败，请手动选中摘要复制', true);
-    }
+  copyBtn.addEventListener('click', () => {
+    showStatus('摘要尚未生成，暂不可复制。', true);
   });
 })();
