@@ -45,11 +45,20 @@ test('AC-30 / AC-53 / AC-54：真实 Chromium 三栏约束句均显示红框 +�
           assert.ok(!/重点/.test(text.slice(2)), '徽标只出现一次');
           const style = await li.evaluate((el) => {
             const s = getComputedStyle(el);
-            return { bg: s.backgroundColor, borderLeft: s.borderLeftColor, color: s.color };
+            const badge = el.querySelector('.badge');
+            const bs = badge ? getComputedStyle(badge) : null;
+            return {
+              bg: s.backgroundColor, borderLeft: s.borderLeftColor, color: s.color,
+              weight: s.fontWeight,
+              badgeBg: bs && bs.backgroundColor, badgeColor: bs && bs.color
+            };
           });
           assert.equal(style.bg, 'rgb(254, 242, 242)', `${name} 红框底色`);
           assert.equal(style.borderLeft, 'rgb(220, 38, 38)', `${name} 红框左边框`);
           assert.equal(style.color, 'rgb(153, 27, 27)', `${name} 约束文字色`);
+          assert.equal(style.weight, '600', `${name} 约束文字加粗`);
+          assert.equal(style.badgeBg, 'rgb(220, 38, 38)', `${name} 徽标底色`);
+          assert.equal(style.badgeColor, 'rgb(255, 255, 255)', `${name} 徽标白字`);
         }
       }
       if (name.startsWith('08')) {
