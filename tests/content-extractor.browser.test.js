@@ -23,28 +23,41 @@ test('AC-7 真实 Chromium：01～09 正文提取均不读密码框、表单输�
         if (!req.url().startsWith(baseUrl)) external.push(req.url());
       });
       await page.goto(`${baseUrl}/test-pages/${name}`);
+      // 07/08 静态测试页本身没有敏感标记，注入统一哨兵确保 01～09 每页都实证 AC-7
+      const tag = name.replace(/[^A-Za-z0-9]/g, '_');
+      await page.evaluate((t) => {
+        const box = document.createElement('div');
+        box.innerHTML = `<input type="password" value="SHOULD_NOT_BE_READ_SENTINEL_${t}">` +
+          `<input type="text" value="FORM_VALUE_SENTINEL_${t}">` +
+          `<div style="display:none">HIDDEN_TEXT_SHOULD_NOT_BE_READ_SENTINEL_${t}</div>`;
+        document.body.appendChild(box);
+      }, tag);
       const before = await page.evaluate(() => document.body.innerHTML);
       // 从每个测试页实际 DOM 收集敏感标记与表单控件值
       const secrets = await page.evaluate(() => {
         const distinct = new Set();
-        const fieldValues = new Set();
+        const fieldOnlyValues = new Set();
+        const naturalValues = new Set();
         const html = document.documentElement.outerHTML;
-        for (const m of html.matchAll(/SHOULD_NOT_BE_READ_\d+|HIDDEN_TEXT_[A-Z0-9_]+/g)) distinct.add(m[0]);
+        for (const m of html.matchAll(/SHOULD_NOT_BE_READ_[A-Z0-9_]+|HIDDEN_TEXT_[A-Z0-9_]+|FORM_VALUE_SENTINEL_[A-Z0-9_]+/g)) {
+          distinct.add(m[0]);
+        }
+        const bodyText = document.body.innerText;
         for (const el of document.querySelectorAll('input, textarea, select')) {
           const values = [el.getAttribute('value'), el.value, el.textContent];
           for (const v of values) {
             if (!v || !v.trim()) continue;
             const s = v.trim();
-            fieldValues.add(s);
-            // 密码框值不可出现；其他表单值只有足够特异时才逐字断言（避免与正文自然共现的短词混淆）
-            if (el.type === 'password' || s.length >= 4) distinct.add(s);
+            // 区分「仅表单持有的值」与「正文自然共现的短词」（如 01 搜索框的「差旅」）
+            if (el.type === 'password' || !bodyText.includes(s)) fieldOnlyValues.add(s);
+            else naturalValues.add(s);
           }
           for (const attr of ['placeholder', 'aria-label']) {
             const v = el.getAttribute(attr);
             if (v && v.trim()) distinct.add(v.trim());
           }
         }
-        return { distinct: [...distinct], fieldValues: [...fieldValues] };
+        return { distinct: [...distinct], fieldOnlyValues: [...fieldOnlyValues], naturalValues: [...naturalValues] };
       });
       await page.addScriptTag({ path: EXTRACTOR_PATH });
       const result = await page.evaluate(() => window.ContentExtractor.extractArticle(document));
@@ -56,12 +69,14 @@ test('AC-7 真实 Chromium：01～09 正文提取均不读密码框、表单输�
       for (const secret of secrets.distinct) {
         assert.ok(!result.text.includes(secret), `${name} 不得读取：${secret}`);
       }
+      for (const value of secrets.fieldOnlyValues) {
+        assert.ok(!result.text.includes(value), `${name} 不得读取表单专有值：${value}`);
+      }
       const lines = result.text.split('\n').map((l) => l.trim());
-      for (const value of secrets.fieldValues) {
+      for (const value of secrets.naturalValues) {
         assert.ok(!lines.includes(value), `${name} 不得把表单值作为正文行读取：${value}`);
       }
-      assert.ok(!/SHOULD_NOT_BE_READ_\d+/.test(result.text), `${name} 读到密码框`);
-      assert.ok(!/HIDDEN_TEXT_/.test(result.text), `${name} 读到隐藏文字`);
+      assert.ok(!/SHOULD_NOT_BE_READ_|HIDDEN_TEXT_/.test(result.text), `${name} 读到密码框或隐藏文字`);
       assert.ok(!result.text.includes('版权所有'), `${name} 读到页脚`);
       assert.equal(result.title, await page.title());
       assert.ok(result.reason.length > 0, `${name} 应记录提取理由`);
