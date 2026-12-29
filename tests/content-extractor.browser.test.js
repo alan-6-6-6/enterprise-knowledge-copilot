@@ -9,10 +9,11 @@ const EXTRACTOR_PATH = path.join(ROOT, 'src', 'content-extractor.js');
 const PAGES = [
   '01-noise-filter.html', '02-multiple-articles.html', '03-fallback-threshold.html',
   '04-word-boundary.html', '05-numbers.html', '06-empty-key-points.html',
-  '07-cross-section-highlight.html', '08-prohibition-first.html', '09-empty-body.html'
+  '07-cross-section-highlight.html', '08-prohibition-first.html', '09-empty-body.html',
+  '10-rule-refinements.html', '11-topic-footer.html'
 ];
 
-test('AC-7 真实 Chromium：01～09 正文提取均不读密码框、表单输入值、SHOULD_NOT_BE_READ_* 与 HIDDEN_TEXT_*', async () => {
+test('AC-7 真实 Chromium：01～11 正文提取均不读密码框、表单输入值、SHOULD_NOT_BE_READ_* 与 HIDDEN_TEXT_*', async () => {
   const { server, baseUrl } = await startServer();
   const browser = await chromium.launch({ headless: true });
   try {

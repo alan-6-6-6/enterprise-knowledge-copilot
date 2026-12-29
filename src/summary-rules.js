@@ -5,14 +5,17 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   const EMPTY_NEXT_STEPS = '原文未写明具体下一步，请查看页面原文确认。';
   const EXTRA_NEXT_STEPS = (n) => `另有 ${n} 条相关要求，请查看原文`;
-  const ACTION = /(请(?!求)|需要|需(?!求)|应当|应于|应在|应向|须于|须在|必须|提交|联系|申请|审批|审核|办理|上传|填写|报送|回复|确认|拨打|预约|登记|附[上下]?|提供)/;
+  const ACTION_WORDS = '提交|联系|申请|审批|审核|办理|上传|填写|报送|回复|确认|拨打|预约|登记|附[上下]?';
+  const ACTION = new RegExp(`(请(?!求)|应当|应于|应在|应向|须于|须在|必须|需(?:要)?(?=经|在|于|先|${ACTION_WORDS})|${ACTION_WORDS})`);
   const NEG = /(无需|不得|禁止|不需要)/;
   const PROHIBIT = /(不得|禁止)/;
   const SCOPE = /(适用于|适用范围|参照执行)/;
   const SENTENCE_END = /[。！？!?]/;
-  const META_LINE = /^(发布日期|生效日期)[：:]/;
+  const QUESTION_END = /[？?]\s*$/;
+  const META_LINE = /^(发布日期|生效日期|更新时间|更新日期)[：:]/;
   const NUMBERED_ITEM = /^\d+[.、)]\s*/;
   const SITE_SUFFIX = /[-—|｜]\s*[^-—|｜]+$/;
+  const FOOTER_TITLE = /(ICP备|公网安备)/i;
   const EMPTY_TOPIC = '未能识别页面主题。';
   const EMPTY_KEY_POINTS = '未提取到关键要点，请查看原文。';
   const EXTRA_KEY_POINTS = (n) => `另有 ${n} 条要点，请查看原文`;
@@ -29,26 +32,45 @@
   ];
   const REF_NUMBER = /第\s*[\d一二三四五六七八九十]+\s*[条款页节]|\d+(?:\.\d+)?\s*节/g;
 
-  function splitSentences(text) {
+  // 返回每句及是否「独立短行」（该行只有这一句且无句末标点）
+  function splitSentencesWithMeta(text) {
     const out = [];
     for (const rawLine of String(text || '').split('\n')) {
       const line = rawLine.trim();
       if (!line || META_LINE.test(line)) continue;
       // 按句末标点切分，保留原标点，不截断、不改写、不拼接
-      const parts = line.split(/(?<=[。！？!?])/);
-      for (const part of parts) {
-        const s = part.trim();
-        if (s) out.push(s);
-      }
+      const parts = line.split(/(?<=[。！？!?])/).map((s) => s.trim()).filter(Boolean);
+      parts.forEach((s, i) => {
+        out.push({ text: s, standalone: parts.length === 1 && i === 0 && !SENTENCE_END.test(s) });
+      });
     }
     return out;
   }
 
-  // 小标题与列表编号不是完整原句
+  function splitSentences(text) {
+    return splitSentencesWithMeta(text).map((entry) => entry.text);
+  }
+
+  // 小标题与列表编号不是完整原句；含「不得/禁止」一律保留
   function isHeading(sentence) {
+    if (PROHIBIT.test(sentence)) return false;
     if (NUMBERED_ITEM.test(sentence)) return true;
     if (SENTENCE_END.test(sentence)) return false;
     return sentence.length <= 16;
+  }
+
+  // 关键要点候选池排除：问号结尾的句子、h1–h6、形似标题的独立短行
+  // 保留：列表项即使无句末标点、含「不得/禁止」的句子一律保留
+  function isExcludedKeyPoint(entry, meta) {
+    const s = entry.text;
+    if (PROHIBIT.test(s)) return false;
+    const headings = (meta && meta.headings) || new Set();
+    const listItems = (meta && meta.listItems) || new Set();
+    if (headings.has(s)) return true;
+    if (QUESTION_END.test(s)) return true;
+    if (listItems.has(s)) return false;
+    if (entry.standalone && s.length <= 16) return true;
+    return isHeading(s);
   }
 
   function isNextStep(sentence) {
@@ -69,8 +91,14 @@
   }
 
   // 页面主题：正文首个 h1 → 首个 h2 → title 去站点后缀 → 固定提示
+  function isEligibleHeading(h) {
+    if (!h || !h.text) return false;
+    if (h.inFooter) return false;
+    return !FOOTER_TITLE.test(String(h.text));
+  }
+
   function buildTopic(page) {
-    const headings = Array.isArray(page && page.headings) ? page.headings : [];
+    const headings = (Array.isArray(page && page.headings) ? page.headings : []).filter(isEligibleHeading);
     const h1 = headings.find((h) => h.tag === 'H1' && String(h.text || '').trim());
     if (h1) return h1.text.trim();
     const h2 = headings.find((h) => h.tag === 'H2' && String(h.text || '').trim());
@@ -85,13 +113,15 @@
   function buildKeyPoints(page) {
     const text = (page && page.text) || '';
     const listItems = new Set(((page && page.listItems) || []).map((s) => String(s).trim()));
-    const sentences = splitSentences(text);
+    const headings = new Set(((page && page.headings) || []).filter(isEligibleHeading).map((h) => String(h.text || '').trim()));
+    const entries = splitSentencesWithMeta(text);
     const shownNext = new Set(buildNextSteps(text).items.map((i) => i.text));
     const candidates = [];
-    sentences.forEach((s, index) => {
-      if (isHeading(s)) return;
-      if (s.length < 8 || s.length > 120) return;
+    entries.forEach((entry, index) => {
+      const s = entry.text;
+      if (isExcludedKeyPoint(entry, { headings, listItems })) return;
       const constraint = PROHIBIT.test(s);
+      if (!constraint && (s.length < 8 || s.length > 120)) return;
       if (shownNext.has(s) && !constraint) return;
       let priority = 0;
       if (constraint) priority = 4;
@@ -176,7 +206,8 @@
     EMPTY_NEXT_STEPS, EXTRA_NEXT_STEPS, EMPTY_TOPIC, EMPTY_KEY_POINTS, EXTRA_KEY_POINTS,
     EMPTY_NUMBERS, EXTRA_NUMBERS,
     ACTION, NEG, PROHIBIT, SCOPE,
-    splitSentences, isHeading, isNextStep, buildNextSteps, buildTopic, buildKeyPoints,
+    splitSentences, splitSentencesWithMeta, isHeading, isExcludedKeyPoint, isNextStep,
+    buildNextSteps, buildTopic, buildKeyPoints,
     hasValidNumber, buildNumbers
   };
 });

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>政务服务制度汇编与办理指引 | 中国政府网</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 16px; color: #222; }
+    header { border-bottom: 1px solid #ddd; padding: 8px 0; }
+    nav a { margin-right: 16px; }
+    .article-body { margin: 16px 0; line-height: 1.7; }
+    .site-bottom { color: #888; font-size: 13px; margin-top: 24px; }
+    footer { color: #888; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="#">首页</a>
+      <a href="#">政策库</a>
+      <a href="#">办事指南</a>
+    </nav>
+  </header>
+
+  <section class="article-body" id="article-body">
+    <p>本汇编收录政务服务事项办理的常见制度说明，供单位经办人员查阅。各事项的具体受理条件、材料清单与办结时限以主管部门发布的最新公告为准，本汇编不替代正式文件。</p>
+    <p>经办人员提交申请前应核对主体资格与材料完整性，涉及补贴、备案与资金拨付的事项应按所属年度的申报指南执行；对材料不全的申请，受理窗口将一次性告知需要补正的内容。</p>
+    <p>各部门应通过统一平台公开办理进度与结果，不得要求申请人重复提交已在平台共享的材料；需要现场核验的，应提前告知核验时间与地点，并保留书面记录以备核查。</p>
+  </section>
+
+  <div class="site-bottom">
+    <h1>京ICP备05070218号-3 京公网安备 11010202001001号</h1>
+  </div>
+
+  <footer>
+    <h2>版权声明与网站支持IPv6</h2>
+  </footer>
+
+  <script>
+    // ?with-h1=1 时模拟正文存在合格 h1，用于验证正文标题优先于 <title> 回退
+    if (new URLSearchParams(location.search).get('with-h1') === '1') {
+      const h1 = document.createElement('h1');
+      h1.textContent = '差旅补贴与报销凭证管理规范';
+      document.getElementById('article-body').prepend(h1);
+    }
+  </script>
+</body>
+</html>

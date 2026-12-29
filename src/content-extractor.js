@@ -68,6 +68,20 @@
       return false;
     }
 
+    function isInFooter(el) {
+      let cur = el;
+      while (cur && cur !== rootDoc.body && cur.nodeType === 1) {
+        if (cur.tagName === 'FOOTER') return true;
+        const role = (cur.getAttribute('role') || '').toLowerCase();
+        if (role === 'contentinfo') return true;
+        const cls = cur.getAttribute('class') || '';
+        const id = cur.getAttribute('id') || '';
+        if (/(^|[\s_-])(footer|site-footer|page-footer)([\s_-]|$)/i.test(cls + ' ' + id)) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
     function collect(root, withMeta) {
       const lines = [];
       const headings = [];
@@ -88,9 +102,9 @@
         if (node.nodeType !== 1) return;
         const el = node;
         if (skipSubtree(el)) return;
-        if (withMeta && (el.tagName === 'H1' || el.tagName === 'H2')) {
+        if (withMeta && /^H[1-6]$/.test(el.tagName)) {
           const t = collect(el, false).text.replace(/\n/g, ' ').trim();
-          if (t) headings.push({ tag: el.tagName, text: t });
+          if (t) headings.push({ tag: el.tagName, text: t, inFooter: isInFooter(el) });
         }
         if (withMeta && el.tagName === 'LI') {
           const t = collect(el, false).text.replace(/\n/g, ' ').trim();
