@@ -79,3 +79,42 @@ test('C 版骨架交互：读取按钮为演示提示，复制按钮给出成功
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('C 版五态在 360px / 320px 下均无横向溢出', async () => {
+  const { server, baseUrl } = await startServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const width of [360, 320]) {
+      const page = await browser.newPage({ viewport: { width, height: 780 } });
+      await page.goto(`${baseUrl}/src/sidepanel.html`);
+      for (const state of ['normal', 'loading', 'error', 'empty', 'stale']) {
+        const layout = await page.evaluate((state) => {
+          for (const id of ['loading-block', 'error-block', 'message-block', 'stale-banner']) {
+            document.getElementById(id).hidden = true;
+          }
+          if (state === 'loading') document.getElementById('loading-block').hidden = false;
+          if (state === 'error') document.getElementById('error-block').hidden = false;
+          if (state === 'empty') {
+            document.getElementById('message-title').textContent = '当前页面没有可读取的正文内容。';
+            document.getElementById('message-block').hidden = false;
+          }
+          if (state === 'stale') {
+            document.getElementById('stale-text').textContent =
+              '下方摘要仍属于《员工差旅报销管理办法 - 制度库》（http://127.0.0.1:8000/test-pages/01-noise-filter.html），点击『读取当前页面』更新';
+            document.getElementById('stale-banner').hidden = false;
+          }
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth
+          };
+        }, state);
+        assert.ok(layout.scrollWidth <= layout.clientWidth,
+          `${width}px ${state} 态出现横向溢出：${JSON.stringify(layout)}`);
+      }
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

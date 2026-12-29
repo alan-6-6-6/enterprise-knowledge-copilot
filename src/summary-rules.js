@@ -73,8 +73,12 @@
     return isHeading(s);
   }
 
+  const EXPLICIT_INSTRUCTION = /(?:请(?!求)|应当|应于|应在|应向|须于|须在|必须|需(?:要)?(?=经|在|于|先|附[上下]?|提交|填写|上传|报送|联系|申请))|无需|不得|禁止|不需要/;
+
   function isNextStep(sentence) {
-    if (isHeading(sentence)) return false;
+    if (NUMBERED_ITEM.test(sentence)) return false;
+    // 形似标题的独立短行（如「审批流程」）排除；含明确指令词的短句（如「需附行程单」）保留
+    if (!EXPLICIT_INSTRUCTION.test(sentence) && isHeading(sentence)) return false;
     return ACTION.test(sentence) || NEG.test(sentence);
   }
 
@@ -146,7 +150,7 @@
 
   // 数字与时间：完整原句、按原文顺序去重，排除列表编号与条款/页码/节号，元数据行不占名额
   function hasValidNumber(sentence) {
-    if (isHeading(sentence)) return false;
+    if (NUMBERED_ITEM.test(sentence)) return false;
     const withoutRefs = sentence.replace(REF_NUMBER, '');
     return VALID_NUMBER.some((re) => re.test(withoutRefs));
   }

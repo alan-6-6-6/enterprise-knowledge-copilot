@@ -25,6 +25,11 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 fs.cpSync(SRC, DIST, { recursive: true });
 
+try {
+  execFileSync('zip', ['-v'], { stdio: 'ignore' });
+} catch {
+  throw new Error('构建需要系统 zip 命令，请先安装（例如 apt-get install zip）');
+}
 const tmpZip = path.join(ROOT, '.extension.zip.tmp');
 execFileSync('zip', ['-q', '-r', tmpZip, '.'], { cwd: DIST });
 const zipPath = path.join(DIST, 'extension.zip');
