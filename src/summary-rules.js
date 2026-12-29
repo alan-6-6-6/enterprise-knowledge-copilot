@@ -8,9 +8,14 @@
   const ACTION = /(请(?!求)|需要|需(?!求)|应当|应于|应在|应向|须于|须在|必须|提交|联系|申请|审批|审核|办理|上传|填写|报送|回复|确认|拨打|预约|登记|附[上下]?|提供)/;
   const NEG = /(无需|不得|禁止|不需要)/;
   const PROHIBIT = /(不得|禁止)/;
-  const SENTENCE_END = /[。！？；!?]/;
+  const SCOPE = /(适用于|适用范围|参照执行)/;
+  const SENTENCE_END = /[。！？!?]/;
   const META_LINE = /^(发布日期|生效日期)[：:]/;
   const NUMBERED_ITEM = /^\d+[.、)]\s*/;
+  const SITE_SUFFIX = /[-—|｜]\s*[^-—|｜]+$/;
+  const EMPTY_TOPIC = '未能识别页面主题。';
+  const EMPTY_KEY_POINTS = '未提取到关键要点，请查看原文。';
+  const EXTRA_KEY_POINTS = (n) => `另有 ${n} 条要点，请查看原文`;
 
   function splitSentences(text) {
     const out = [];
@@ -18,7 +23,7 @@
       const line = rawLine.trim();
       if (!line || META_LINE.test(line)) continue;
       // 按句末标点切分，保留原标点，不截断、不改写、不拼接
-      const parts = line.split(/(?<=[。！？；!?])/);
+      const parts = line.split(/(?<=[。！？!?])/);
       for (const part of parts) {
         const s = part.trim();
         if (s) out.push(s);
@@ -51,9 +56,55 @@
     };
   }
 
+  // 页面主题：正文首个 h1 → 首个 h2 → title 去站点后缀 → 固定提示
+  function buildTopic(page) {
+    const headings = Array.isArray(page && page.headings) ? page.headings : [];
+    const h1 = headings.find((h) => h.tag === 'H1' && String(h.text || '').trim());
+    if (h1) return h1.text.trim();
+    const h2 = headings.find((h) => h.tag === 'H2' && String(h.text || '').trim());
+    if (h2) return h2.text.trim();
+    const title = String((page && page.title) || '').trim();
+    if (!title) return EMPTY_TOPIC;
+    return title.replace(SITE_SUFFIX, '').trim() || EMPTY_TOPIC;
+  }
+
+  // 关键要点：优先级「不得/禁止 → 适用范围 → 列表项 → 8～60 字短段」，选满 3 条
+  // 显示顺序：约束句置顶，其余按原文顺序；禁令豁免「已在下一步显示则排除」
+  function buildKeyPoints(page) {
+    const text = (page && page.text) || '';
+    const listItems = new Set(((page && page.listItems) || []).map((s) => String(s).trim()));
+    const sentences = splitSentences(text);
+    const shownNext = new Set(buildNextSteps(text).items.map((i) => i.text));
+    const candidates = [];
+    sentences.forEach((s, index) => {
+      if (isHeading(s)) return;
+      if (s.length < 8 || s.length > 120) return;
+      const constraint = PROHIBIT.test(s);
+      if (shownNext.has(s) && !constraint) return;
+      let priority = 0;
+      if (constraint) priority = 4;
+      else if (SCOPE.test(s)) priority = 3;
+      else if (listItems.has(s)) priority = 2;
+      else if (s.length <= 60) priority = 1;
+      candidates.push({ text: s, index, priority, constraint });
+    });
+    const chosen = candidates.slice()
+      .sort((a, b) => b.priority - a.priority || a.index - b.index)
+      .slice(0, 3);
+    const ordered = chosen.slice()
+      .sort((a, b) => (a.constraint === b.constraint ? a.index - b.index : (a.constraint ? -1 : 1)))
+      .map(({ text: t, constraint }) => ({ text: t, constraint }));
+    const rest = candidates.length - ordered.length;
+    return {
+      items: ordered,
+      extra: ordered.length === 0 ? EMPTY_KEY_POINTS : (rest > 0 ? EXTRA_KEY_POINTS(rest) : ''),
+      total: candidates.length
+    };
+  }
+
   return {
-    EMPTY_NEXT_STEPS, EXTRA_NEXT_STEPS,
-    ACTION, NEG, PROHIBIT,
-    splitSentences, isHeading, isNextStep, buildNextSteps
+    EMPTY_NEXT_STEPS, EXTRA_NEXT_STEPS, EMPTY_TOPIC, EMPTY_KEY_POINTS, EXTRA_KEY_POINTS,
+    ACTION, NEG, PROHIBIT, SCOPE,
+    splitSentences, isHeading, isNextStep, buildNextSteps, buildTopic, buildKeyPoints
   };
 });

@@ -69,11 +69,13 @@
     document.getElementById('raw-text').textContent = text;
   }
 
-  // 规则逐张接入：当前仅「下一步」由固定规则产出，其余栏暂用空态固定提示
+  // 规则逐张接入：当前「页面主题、关键要点、下一步」由固定规则产出，数字与时间暂用空态固定提示
   function renderSummary(page) {
-    const next = window.SummaryRules.buildNextSteps(page.text);
-    document.getElementById('topic-line').textContent = page.title || '未能识别页面主题。';
-    renderList('key-points', 'key-points-extra', [], '未提取到关键要点，请查看原文。');
+    const rules = window.SummaryRules;
+    const key = rules.buildKeyPoints(page);
+    const next = rules.buildNextSteps(page.text);
+    document.getElementById('topic-line').textContent = rules.buildTopic(page);
+    renderList('key-points', 'key-points-extra', key.items, key.extra);
     renderList('numbers', 'numbers-extra', [], '未发现数字或时间信息。');
     renderList('next-steps', 'next-steps-extra', next.items, next.extra);
     setSummaryVisible(true);
