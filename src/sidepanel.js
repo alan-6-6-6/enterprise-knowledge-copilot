@@ -118,7 +118,7 @@
     banner.hidden = !isStale;
     if (isStale && source) {
       document.getElementById('stale-text').textContent =
-        `下方摘要仍属于《${source.title}》（${source.url}），点击「读取当前页面」更新。`;
+        `下方摘要仍属于《${source.title}》（${source.url}），点击『读取当前页面』更新`;
     }
     setDim(isStale);
     if (isStale) setCopyEnabled(false, '旧摘要 · 复制不可用');
@@ -158,6 +158,8 @@
     stale = false;
     document.getElementById('stale-banner').hidden = true;
     setDim(false);
+    setSummaryVisible(false);
+    document.getElementById('raw-card').hidden = true;
     showStatus('正在读取当前页面…', true);
     setCopyEnabled(false, '读取中…');
     try {

@@ -66,8 +66,10 @@ test('AC-15～AC-20：来源卡片、跨标签/同标签切换提示、旧摘要
       for (const fn of window.__listeners.activated) fn({ tabId: 8 });
     }, url02);
     await panel.waitForFunction(() => !document.getElementById('stale-banner').hidden);
-    assert.equal(await panel.locator('#stale-text').textContent(),
-      `下方摘要仍属于《员工差旅报销管理办法 - 制度库》（${url01}），点击「读取当前页面」更新。`);
+    const bannerText = await panel.locator('#stale-banner').textContent();
+    assert.ok(bannerText.startsWith(
+      `当前标签页已切换，下方摘要仍属于《员工差旅报销管理办法 - 制度库》（${url01}），点击『读取当前页面』更新`),
+      `切换提示应与 AC-16 逐字一致：${bannerText}`);
     assert.equal(await panel.locator('.stale-badge').textContent(), '旧摘要');
     assert.equal(await panel.locator('#source-card').evaluate((el) => el.classList.contains('dim')), true);
     assert.equal(await panel.locator('.summary-card').first().evaluate((el) => el.classList.contains('dim')), true);
