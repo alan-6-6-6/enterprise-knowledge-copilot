@@ -11,6 +11,54 @@
   let stale = false;
   let requestId = 0;
   let activeTabId = null;
+  const READ_TIMEOUT_MS = 5000;
+
+  function safeErrorType(err) {
+    const raw = (err && typeof err.code === 'string' && err.code) ||
+      (err && err.name) || 'UnknownError';
+    return String(raw).replace(/[^A-Za-z0-9_]/g, '').slice(0, 40) || 'UnknownError';
+  }
+
+  // 脱敏日志：只记事件名、状态、耗时、字符数与错误类型，不记标题/网址/正文/表单值/剪贴板内容
+  function logEvent(event, state, startedAt, extra) {
+    const record = { event, state, durationMs: Math.max(0, Date.now() - startedAt) };
+    if (extra && typeof extra.chars === 'number') record.chars = extra.chars;
+    if (extra && extra.errorType) record.errorType = safeErrorType({ code: extra.errorType });
+    console.info('[copilot]', JSON.stringify(record));
+  }
+
+  function withTimeout(promise, ms) {
+    let timer = null;
+    const timed = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const err = new Error('ReadTimeout');
+        err.code = 'READ_TIMEOUT';
+        reject(err);
+      }, ms);
+    });
+    return Promise.race([promise, timed]).finally(() => { if (timer) clearTimeout(timer); });
+  }
+
+  function showStateBlock(kind, title, sub) {
+    for (const id of ['loading-block', 'error-block', 'message-block']) {
+      document.getElementById(id).hidden = true;
+    }
+    document.querySelectorAll('.topic-card, .summary-card, #raw-card')
+      .forEach((el) => { el.hidden = true; });
+    if (kind === 'loading') {
+      document.getElementById('loading-block').hidden = false;
+    } else if (kind === 'error') {
+      document.getElementById('error-block').hidden = false;
+    } else if (kind === 'message') {
+      document.getElementById('message-title').textContent = title || '';
+      document.getElementById('message-sub').textContent = sub || '';
+      document.getElementById('message-block').hidden = false;
+    }
+  }
+
+  function setSourceLabel(text) {
+    document.querySelector('.src-label').textContent = text;
+  }
 
   function showStatus(text, sticky) {
     if (statusTimer) clearTimeout(statusTimer);
@@ -154,12 +202,14 @@
   // 权限申请直接在按钮 click 事件里发起，不经 service worker 转发
   readBtn.addEventListener('click', async () => {
     const myId = ++requestId;
+    const startedAt = Date.now();
+    let settled = false;
     currentCopy = null;
     stale = false;
     document.getElementById('stale-banner').hidden = true;
     setDim(false);
-    setSummaryVisible(false);
-    document.getElementById('raw-card').hidden = true;
+    setSourceLabel('当前标签页（正在读取）');
+    showStateBlock('loading');
     showStatus('正在读取当前页面…', true);
     setCopyEnabled(false, '读取中…');
     try {
@@ -168,42 +218,67 @@
       activeTabId = requestedTabId;
       const granted = await window.PageReader.ensureHostPermission();
       if (!granted) {
-        showStatus('未获得网站内容权限，无法读取当前页面。再次点击『读取当前页面』可重新申请授权。', true);
+        settled = true;
+        const msg = '未获得网站内容权限，无法读取当前页面。再次点击『读取当前页面』可重新申请授权。';
+        showStatus(msg, true);
+        showStateBlock('message', msg, '');
+        setSourceLabel('读取来源（已读取的页面）');
         setCopyEnabled(false, '未获得权限 · 复制不可用');
+        logEvent('Read', 'PermissionDenied', startedAt);
         return;
       }
-      const page = await window.PageReader.readCurrentTab();
-      if (myId !== requestId) return;
-      if (!page.text || !page.text.trim()) {
-        setSummaryVisible(false);
-        document.getElementById('raw-card').hidden = false;
-        setSource(page);
-        setRawText('当前页面没有可读取的正文内容。');
-        showStatus('', false);
-        setCopyEnabled(false, '空内容 · 复制不可用');
-        return;
-      }
+      const page = await withTimeout(window.PageReader.readCurrentTab(), READ_TIMEOUT_MS);
+      if (settled || myId !== requestId) return;
+      settled = true;
       if (requestedTabId !== undefined && activeTabId !== undefined && requestedTabId !== activeTabId) {
         // 加载中已切换标签页：不把旧请求结果冒充当前页摘要
+        setSourceLabel('读取来源（已读取的页面）');
         setStale(true);
+        logEvent('Read', 'TabSwitched', startedAt);
+        return;
+      }
+      if (!page.text || !page.text.trim()) {
+        setSource(page);
+        showStatus('', false);
+        showStateBlock('message', '当前页面没有可读取的正文内容。', '请换一个包含正文的页面后重试');
+        setSourceLabel('读取来源（已读取的页面）');
+        setCopyEnabled(false, '空内容 · 复制不可用');
+        logEvent('Read', 'EmptyBody', startedAt, { chars: 0 });
         return;
       }
       source = { tabId: requestedTabId, url: page.url, title: page.title, readAt: page.readAt };
       setSource(page);
+      setSourceLabel('读取来源（已读取的页面）');
+      showStateBlock(null);
       renderSummary(page);
       setStale(false);
       showStatus('', false);
       setCopyEnabled(true, '摘要已生成 · 可点击复制');
+      logEvent('Read', 'Ok', startedAt, { chars: page.text.length });
     } catch (err) {
-      const message = err && err.code === 'UNREADABLE_PAGE'
-        ? '当前页面不能读取'
-        : '读取失败，请重试。';
+      if (settled || myId !== requestId) return;
+      settled = true;
+      const errorType = safeErrorType(err);
+      const unreadable = err && err.code === 'UNREADABLE_PAGE';
+      const message = unreadable ? '当前页面不能读取' : '读取失败，请重试。';
       showStatus(message, true);
-      setCopyEnabled(false, '读取失败 · 复制不可用');
+      setSourceLabel('读取来源（已读取的页面）');
+      if (unreadable) {
+        showStateBlock('message', message, '');
+        setCopyEnabled(false, '当前页面不能读取 · 复制不可用');
+        logEvent('Read', 'UnreadablePage', startedAt, { errorType });
+      } else {
+        showStateBlock('error');
+        setCopyEnabled(false, '读取失败 · 复制不可用');
+        logEvent('Read', 'Failed', startedAt, { errorType });
+      }
     }
   });
 
+  document.getElementById('retry-btn').addEventListener('click', () => { readBtn.click(); });
+
   copyBtn.addEventListener('click', async () => {
+    const startedAt = Date.now();
     if (!currentCopy) {
       showStatus('摘要尚未生成，暂不可复制。', true);
       return;
@@ -211,8 +286,10 @@
     try {
       await navigator.clipboard.writeText(currentCopy);
       showStatus('已复制到剪贴板', false);
+      logEvent('Copy', 'Ok', startedAt, { chars: currentCopy.length });
     } catch (err) {
       showStatus('复制失败，请手动选中摘要复制', true);
+      logEvent('Copy', 'Failed', startedAt, { errorType: safeErrorType(err) });
     }
   });
 })();
