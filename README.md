@@ -35,7 +35,7 @@
 | `src/demo-summary.js` | 侧边栏 HTML 独立预览时的假数据（不用于真实读取） |
 | `scripts/build.js` | 校验 manifest 与入口文件，复制 `src/` 到 `dist/` 并打包 `dist/extension.zip` |
 | `test-pages/01-*.html`～`11-*.html` | 本地验收测试页 01～11：噪声过滤、多 article、回退阈值、词边界、数字时间、要点为空、高亮、禁令置顶、空正文、规则修订正反例、页脚标题与备案号回退 |
-| `tests/` | 66 项自动化测试；真实浏览器测试覆盖正文提取（AC-7 覆盖 01～11）、可见性、密码框、隐藏内容、渲染与状态机，`*.rules.test.js` 用 jsdom/Node 测纯规则 |
+| `tests/` | 68 项自动化测试；真实浏览器测试覆盖正文提取（AC-7 覆盖 01～11）、可见性、密码框、隐藏内容、渲染与状态机，`*.rules.test.js` 用 jsdom/Node 测纯规则 |
 | `docs/superpowers/specs/` | 需求与验收标准（AC）唯一出处 |
 | `docs/design/` | 界面定样（C 版）唯一出处 |
 | `docs/evidence/` | #12 授权前后截图证据 |
@@ -85,7 +85,7 @@
 
 ## 测试与 CI
 
-- `npm test` 自动发现 `tests/**/*.test.js`，当前共 **66 项测试**，含纯规则测试与 Playwright 真实浏览器测试（浏览器测试由本地 HTTP 服务提供页面）；对应需求验收标准 **AC-1 ～ AC-61**。
+- `npm test` 自动发现 `tests/**/*.test.js`，当前共 **68 项测试**，含纯规则测试与 Playwright 真实浏览器测试（浏览器测试由本地 HTTP 服务提供页面）；对应需求验收标准 **AC-1 ～ AC-61**。
 - `npm run build` 校验 manifest 入口并产出 `dist/extension.zip`。
 - CI 必填检查：`test-build`、`secret-scan`；分支保护要求两项通过后才可合并。
 
