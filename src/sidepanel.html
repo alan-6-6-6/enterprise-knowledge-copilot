@@ -28,7 +28,7 @@
         <span class="topic" id="topic-line"></span>
       </div>
 
-      <div class="card">
+      <div class="card summary-card">
         <div class="sec-title"><span class="dot" style="background:#dc2626"></span>关键要点</div>
         <div class="sec-body">
           <ul id="key-points"></ul>
@@ -36,7 +36,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card summary-card">
         <div class="sec-title"><span class="dot" style="background:#7c3aed"></span>数字与时间</div>
         <div class="sec-body">
           <ul id="numbers"></ul>
@@ -44,12 +44,17 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card summary-card">
         <div class="sec-title"><span class="dot" style="background:#b45309"></span>下一步</div>
         <div class="sec-body">
           <ul id="next-steps"></ul>
           <div class="extra" id="next-steps-extra"></div>
         </div>
+      </div>
+
+      <div class="card raw-card" id="raw-card" hidden>
+        <div class="raw-title"><span class="dot" style="background:#2563eb"></span>正文文字</div>
+        <div class="raw-text" id="raw-text"></div>
       </div>
     </div>
 
@@ -59,6 +64,7 @@
     </div>
   </div>
   <script src="demo-summary.js"></script>
+  <script src="page-reader.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

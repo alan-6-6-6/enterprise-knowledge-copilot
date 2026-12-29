@@ -53,8 +53,8 @@ body {
 .topic-card { padding: 6px 10px; display: flex; align-items: baseline; gap: 8px; }
 .topic-label { font-size: 10px; color: #6b7280; font-weight: 600; flex: none; }
 .topic { font-weight: 600; color: #111827; overflow-wrap: anywhere; }
-.sec-title { font-weight: 700; font-size: 12px; color: #111827; display: flex; align-items: center; gap: 6px; }
-.sec-title .dot { width: 6px; height: 6px; border-radius: 2px; background: #2563eb; flex: none; }
+.sec-title, .raw-title { font-weight: 700; font-size: 12px; color: #111827; display: flex; align-items: center; gap: 6px; }
+.sec-title .dot, .raw-title .dot { width: 6px; height: 6px; border-radius: 2px; background: #2563eb; flex: none; }
 .sec-body { margin-top: 5px; }
 ul { margin: 0; padding-left: 18px; }
 li { margin: 3px 0; overflow-wrap: anywhere; }
@@ -71,3 +71,5 @@ li.constraint {
 .badge { background: #dc2626; color: #fff; border-radius: 3px; padding: 1px 5px; font-size: 10px; margin-right: 5px; font-weight: 700; vertical-align: 1px; }
 .extra { color: #92400e; background: #fffbeb; border-radius: 4px; padding: 3px 7px; font-size: 10.5px; display: inline-block; margin-top: 4px; }
 .extra:empty { display: none; }
+.raw-text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; color: #1f2937; font-size: 12px; line-height: 1.55; }
+[hidden] { display: none !important; }
