@@ -217,6 +217,7 @@
       const requestedTabId = active && active.id;
       activeTabId = requestedTabId;
       const granted = await window.PageReader.ensureHostPermission();
+      if (settled || myId !== requestId) return;
       if (!granted) {
         settled = true;
         const msg = '未获得网站内容权限，无法读取当前页面。再次点击『读取当前页面』可重新申请授权。';

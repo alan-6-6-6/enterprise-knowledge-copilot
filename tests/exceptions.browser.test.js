@@ -184,10 +184,13 @@ test('AC-51 / AC-40：脚本出错与 5 秒超时结束加载、显示重试入�
           scripting: { executeScript: () => new Promise(() => {}) }
         };
       });
+      const started = Date.now();
       await panel.locator('#read-btn').click();
       assert.equal(await panel.locator('#loading-block').isVisible(), true);
       assert.equal(await panel.locator('#copy-btn').isDisabled(), true);
       await panel.waitForFunction(() => !document.getElementById('error-block').hidden, null, { timeout: 7000 });
+      const elapsed = Date.now() - started;
+      assert.ok(elapsed >= 4500 && elapsed <= 7000, `应在约 5 秒后结束加载，实际 ${elapsed}ms`);
       assert.equal(await panel.locator('#error-block .state-title').textContent(), '读取失败，请重试。');
       assert.equal(await panel.locator('#loading-block').isHidden(), true);
       assert.equal(await panel.locator('#retry-btn').isVisible(), true);

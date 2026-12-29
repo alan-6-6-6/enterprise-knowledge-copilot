@@ -29,6 +29,7 @@ test('AC-49 / AC-50：日志脱敏、无对外网络请求、无存储写入', a
       window.__writes = [];
       window.__failCopy = false;
       window.__failRead = false;
+      window.__deny = false;
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: { writeText: async () => { if (window.__failCopy) throw new DOMException('NotAllowedError'); } }
@@ -36,9 +37,13 @@ test('AC-49 / AC-50：日志脱敏、无对外网络请求、无存储写入', a
       for (const key of ['setItem', 'removeItem', 'clear']) {
         try { localStorage[key] = (...args) => { window.__writes.push(['localStorage', key, ...args]); }; } catch (_) {}
       }
+      try { indexedDB.open = (...args) => { window.__writes.push(['indexedDB', ...args]); }; } catch (_) {}
       window.chrome = {
         runtime: { id: 'test-extension' },
-        permissions: { contains: async () => true, request: async () => true },
+        permissions: {
+          contains: async () => !window.__deny,
+          request: async () => !window.__deny
+        },
         tabs: { query: async () => [{ id: 9, title: extracted.title, url }] },
         scripting: {
           executeScript: async () => {
@@ -58,9 +63,13 @@ test('AC-49 / AC-50：日志脱敏、无对外网络请求、无存储写入', a
     await panel.evaluate(() => { window.__failRead = true; });
     await panel.locator('#read-btn').click();
     await panel.waitForFunction(() => !document.getElementById('error-block').hidden);
+    await panel.evaluate(() => { window.__deny = true; });
+    await panel.locator('#read-btn').click();
+    await panel.waitForFunction(() => document.getElementById('status').textContent.includes('未获得网站内容权限'));
 
     const allowed = new Set(['event', 'state', 'durationMs', 'chars', 'errorType']);
-    assert.ok(logs.length >= 4, `应记录各事件脱敏日志，实际 ${logs.length} 条`);
+    assert.ok(logs.length >= 5, `应记录各事件脱敏日志，实际 ${logs.length} 条`);
+    assert.ok(logs.some((l) => JSON.parse(l).state === 'PermissionDenied'), '应记录授权拒绝事件');
     for (const line of logs) {
       const rec = JSON.parse(line);
       for (const key of Object.keys(rec)) assert.ok(allowed.has(key), `日志含未允许字段：${key}`);
