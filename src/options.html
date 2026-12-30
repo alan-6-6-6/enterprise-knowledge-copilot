@@ -18,13 +18,15 @@
         <span>
           <strong>本地摘要（默认）</strong>
           <small>在浏览器本地用固定规则生成四部分摘要，不联网、不上传任何页面内容。</small>
+          <span class="option-hint local">内容不离开本机</span>
         </span>
       </label>
       <label class="option" for="mode-enterprise">
         <input type="radio" name="mode" id="mode-enterprise" value="enterprise">
         <span>
           <strong>企业后端</strong>
-          <small>先生成本地摘要；点「生成 AI 摘要」并预览确认后，才发往本机后端调用大模型。内容会发给第三方模型服务商。</small>
+          <small>先生成本地摘要；点「生成 AI 摘要」并预览确认后，才发往本机后端调用大模型。</small>
+          <span class="option-hint warn">需先启动本机后端；确认后内容会发给第三方模型服务商</span>
         </span>
       </label>
       <div class="status" id="options-status" role="status" aria-live="polite"></div>

@@ -32,6 +32,10 @@ test('AC-68 真实浏览器：设置页选择与重启后模式仍在（360px / 
       await page.goto(`${baseUrl}/src/options.html`);
       assert.equal(await page.locator('#mode-local').isChecked(), true);
       assert.equal(await page.locator('#mode-enterprise').isChecked(), false);
+      assert.equal(await page.locator('.option-hint.local').textContent(), '内容不离开本机');
+      assert.equal(await page.locator('.option-hint.warn').textContent(), '需先启动本机后端；确认后内容会发给第三方模型服务商');
+      assert.equal(await page.locator('.option-hint.local').isVisible(), true);
+      assert.equal(await page.locator('.option-hint.warn').isVisible(), true);
 
       await page.locator('#mode-enterprise').check();
       assert.match(await page.locator('#options-status').textContent(), /已保存：企业后端/);

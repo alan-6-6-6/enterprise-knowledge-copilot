@@ -27,5 +27,8 @@ h1 { margin: 0 0 8px; font-size: 18px; color: #111827; }
 .option input { margin: 3px 0 0; flex: none; accent-color: #2563eb; }
 .option strong { display: block; font-size: 13px; color: #111827; }
 .option small { display: block; margin-top: 2px; color: #6b7280; font-size: 11.5px; overflow-wrap: anywhere; }
+.option-hint { display: block; margin-top: 5px; padding: 3px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 600; overflow-wrap: anywhere; }
+.option-hint.local { color: #166534; background: #f0fdf4; }
+.option-hint.warn { color: #92400e; background: #fffbeb; }
 .status { min-height: 18px; margin-top: 4px; color: #2563eb; font-size: 11.5px; }
 .note { margin: 12px 0 0; color: #6b7280; font-size: 11px; overflow-wrap: anywhere; }

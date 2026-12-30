@@ -19,6 +19,8 @@ test('AC-68 设置页纯结构：仅两项模式单选、默认本地、无密�
   assert.match(html, /本地摘要（默认）/);
   assert.match(html, /企业后端/);
   assert.match(html, /内容会发给第三方模型服务商/);
+  const hints = Array.from(doc.querySelectorAll('.option-hint')).map((el) => el.textContent.trim());
+  assert.deepEqual(hints, ['内容不离开本机', '需先启动本机后端；确认后内容会发给第三方模型服务商']);
   assert.equal(doc.querySelectorAll('input[type="password"]').length, 0, '设置页不得填写密钥');
   assert.ok(!/api[_-]?key|密钥输入框|token/i.test(doc.body.textContent.replace(/不保存正文、摘要或密钥/g, '')));
 });
