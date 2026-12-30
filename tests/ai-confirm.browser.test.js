@@ -243,3 +243,61 @@ test('本地摘要模式不展示 AI 入口', async () => {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('本地模式完整读取与复制：全程零网络请求', async () => {
+  const { server, baseUrl } = await startServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const { context, page } = await openSidepanel(browser, baseUrl, 'local', textOf('01-noise-filter.html'));
+    await page.waitForFunction(() => document.getElementById('mode-label').textContent === '本地摘要');
+    await page.evaluate(() => {
+      window.__netCalls = [];
+      window.__copied = null;
+      window.fetch = async (...args) => {
+        window.__netCalls.push(['fetch', String(args[0])]);
+        throw new Error('本地模式不得发起 fetch');
+      };
+      const origOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (...args) {
+        window.__netCalls.push(['xhr', String(args[1])]);
+        return origOpen.apply(this, args);
+      };
+      navigator.sendBeacon = (...args) => {
+        window.__netCalls.push(['beacon', String(args[0])]);
+        return false;
+      };
+      window.WebSocket = function (...args) {
+        window.__netCalls.push(['websocket', String(args[0])]);
+        throw new Error('本地模式不得建立 WebSocket');
+      };
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text) => { window.__copied = text; } }
+      });
+    });
+    const requests = [];
+    page.on('request', (req) => requests.push(req.url()));
+
+    await page.locator('#read-btn').click();
+    await page.waitForFunction(() => document.getElementById('topic-line').textContent === '员工差旅报销管理办法');
+    assert.equal(await page.locator('#topic-line').isVisible(), true);
+    assert.equal(await page.locator('#copy-btn').isDisabled(), false);
+    assert.equal(await page.locator('#ai-bar').isVisible(), false, '本地模式不展示 AI 入口');
+
+    await page.locator('#copy-btn').click();
+    await page.waitForFunction(() => document.getElementById('status').textContent.includes('已复制到剪贴板'));
+    const copied = await page.evaluate(() => window.__copied);
+    assert.match(copied, /标题：员工差旅报销管理办法 - 制度库/);
+    assert.match(copied, /网址：http:\/\/127\.0\.0\.1\/test-pages\/01-noise-filter\.html/);
+    assert.match(copied, /页面主题/);
+    assert.match(copied, /不得|禁止/);
+
+    assert.equal(await page.evaluate(() => window.__aiCalls.length), 0, '未调用后端');
+    assert.deepEqual(await page.evaluate(() => window.__netCalls), [], 'fetch/XHR/信标/WebSocket 均为零');
+    assert.deepEqual(requests, [], '浏览器网络请求为零');
+    await context.close();
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
