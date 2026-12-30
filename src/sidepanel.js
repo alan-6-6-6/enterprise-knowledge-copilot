@@ -29,6 +29,7 @@
   let aiBusy = false;
   let aiRequestId = 0;
   let aiConstraints = [];
+  let aiSwitchStatus = false;
 
   // 仅读取模式选择（字符串），不写正文、摘要或密钥
   async function loadMode() {
@@ -358,11 +359,12 @@
         closeConfirmPanel();
         showStatus('当前标签页已切换，已取消发送预览', true);
       }
-      // 切页或当前页跳转网址时立即作废在途 AI 请求并结束加载态
+      // 切页或当前页跳转网址时立即作废在途 AI 请求并结束加载态；
+      // 保留已显示的摘要用于旧摘要降级，切回原页且网址未变时恢复
       if (aiBusy) {
         aiRequestId += 1;
         aiBusy = false;
-        aiCard.hidden = true;
+        aiSwitchStatus = true;
         showStatus('当前标签页已切换，已结束 AI 摘要生成', true);
       }
     }
@@ -376,7 +378,13 @@
     }
     setDim(showOldSummary);
     if (isStale) setCopyEnabled(false, showOldSummary ? '旧摘要 · 复制不可用' : '尚未生成摘要 · 复制不可用');
-    else if (currentCopy) setCopyEnabled(true, '摘要已生成 · 可点击复制');
+    else {
+      if (currentCopy) setCopyEnabled(true, '摘要已生成 · 可点击复制');
+      if (aiSwitchStatus) {
+        aiSwitchStatus = false;
+        showStatus('', false);
+      }
+    }
     syncAiButton(isStale ? '当前标签页已切换，请重新读取' : undefined);
   }
 

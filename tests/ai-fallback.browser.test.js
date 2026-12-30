@@ -267,6 +267,36 @@ test('AC-77 AI 摘要已生成后切换标签页：旧摘要降级与角标、�
   }
 });
 
+test('AC-75 / AC-77 已有 AI 摘要再次生成中切换标签页：旧摘要降级、切回原页恢复', async () => {
+  const env = await setup();
+  try {
+    const { page } = env;
+    await readAndSend(page);
+    await page.waitForFunction(() => !document.getElementById('ai-card').hidden);
+    const firstSummary = await page.locator('#ai-text').textContent();
+    await page.evaluate(() => { window.__mockTrigger = 'timeout'; });
+    await page.locator('#ai-btn').click();
+    await page.locator('#confirm-send-btn').click();
+    assert.equal(await page.locator('#foot-meta').textContent(), 'AI 摘要生成中…');
+    await switchTab(page, 8, OTHER_URL, '另一页');
+    await page.waitForFunction(() => !document.getElementById('stale-banner').hidden);
+    assert.equal(await page.locator('#foot-meta').textContent(), '旧摘要 · 复制不可用');
+    assert.equal(await page.locator('#copy-btn').isDisabled(), true);
+    assert.equal(await page.locator('.stale-badge').textContent(), '旧摘要');
+    assert.equal(await page.locator('#ai-card').isVisible(), true, '已有 AI 摘要按旧摘要降级展示');
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('#ai-text').textContent(), firstSummary, '在途超时结果不覆盖旧摘要');
+    await switchTab(page, 7, FIRST_URL, '原页');
+    await page.waitForFunction(() => document.getElementById('stale-banner').hidden);
+    assert.equal(await page.locator('#copy-btn').isDisabled(), false, '切回原页恢复复制');
+    assert.equal(await page.locator('#ai-card').isVisible(), true);
+    assert.equal(await page.locator('#ai-btn').isDisabled(), false, '切回原页恢复 AI 入口');
+    assert.ok(!(await page.locator('#status').textContent()).includes('已切换'), '切页状态提示已清除');
+  } finally {
+    await env.close();
+  }
+});
+
 test('AC-78 AI 摘要已生成后当前页跳转网址：旧摘要降级与角标、禁用复制；切回原网址恢复', async () => {
   const env = await setup();
   try {
@@ -329,7 +359,8 @@ test('AC-69 插件与后端日志不记录正文、标题、网址与密钥', as
     await readAndSend(page);
     await page.waitForFunction(() => document.getElementById('status').textContent.includes('AI 摘要超时'));
     const allLogs = [...env.logs, ...serverLogs].join('\n');
-    for (const secret of [SECRET, pageData.title, FIRST_URL, PROHIBITIONS[0], PROHIBITIONS[1]]) {
+    const bodyLines = pageData.text.split('\n').map((s) => s.trim()).filter(Boolean);
+    for (const secret of [SECRET, pageData.title, FIRST_URL, ...PROHIBITIONS, ...bodyLines]) {
       assert.ok(!allLogs.includes(secret), `日志不得包含敏感内容：${secret.slice(0, 30)}`);
     }
     assert.ok(serverLogs.some((line) => line.includes('[copilot-server]')));
