@@ -27,6 +27,7 @@
   let lastPageText = '';
   let pendingSend = null;
   let aiBusy = false;
+  let aiRequestId = 0;
 
   // 仅读取模式选择（字符串），不写正文、摘要或密钥
   async function loadMode() {
@@ -242,10 +243,11 @@
   }
 
   async function sendConfirmed() {
-    if (!pendingSend || aiBusy) return;
+    if (!pendingSend || aiBusy || !canGenerateAi()) return;
     // 预览与实际发送使用同一份脱敏限长结果，逐字一致
     const payload = { title: pendingSend.title, text: pendingSend.text };
     const requestSource = { tabId: source.tabId, url: source.url };
+    const myAiId = aiRequestId;
     closeConfirmPanel();
     aiBusy = true;
     syncAiButton();
@@ -261,7 +263,7 @@
       if (!response.ok || typeof data.summary !== 'string' || !data.summary.trim()) {
         throw new Error(data.error || 'MODEL_ERROR');
       }
-      if (stale || !isSameSource(requestSource)) {
+      if (myAiId !== aiRequestId || stale || !isSameSource(requestSource)) {
         logEvent('AiSummary', 'SourceChanged', startedAt);
         return;
       }
@@ -273,11 +275,12 @@
       setCopyEnabled(true, '摘要已生成 · 可点击复制');
       logEvent('AiSummary', 'Ok', startedAt, { chars: data.summary.length });
     } catch (err) {
-      if (!stale && isSameSource(requestSource)) {
+      if (myAiId === aiRequestId && !stale && isSameSource(requestSource)) {
         showStatus(`AI 摘要生成失败（${aiErrorReason(err)}），已保留本地摘要`, true);
       }
       logEvent('AiSummary', 'Failed', startedAt, { errorType: safeErrorType(err) });
     } finally {
+      if (myAiId !== aiRequestId) return;
       aiBusy = false;
       syncAiButton(aiCard.hidden ? '读取当前页面后可生成 AI 摘要' : '已生成 AI 摘要，请重新读取页面更新');
     }
@@ -309,6 +312,10 @@
   }
 
   function setStale(isStale) {
+    if (isStale && !confirmOverlay.hidden) {
+      closeConfirmPanel();
+      showStatus('当前标签页已切换，已取消发送预览', true);
+    }
     stale = isStale;
     const banner = document.getElementById('stale-banner');
     const showOldSummary = isStale && hasVisibleSummary();
@@ -365,6 +372,10 @@
     currentCopy = null;
     lastPageText = '';
     stale = false;
+    // 重新读取时作废在途 AI 请求，避免旧响应在加载态插入 AI 卡片
+    aiRequestId += 1;
+    aiBusy = false;
+    closeConfirmPanel();
     syncAiButton('读取中…');
     document.getElementById('stale-banner').hidden = true;
     setDim(false);

@@ -17,12 +17,18 @@ function textOf(file) {
 const INIT = (mode) => {
   window.__storage = { mode };
   window.__aiCalls = [];
+  window.__aiDelay = 0;
+  window.__listeners = { activated: [] };
   window.__pageText = '';
   window.__tab = { id: 7, title: 'T', url: 'http://127.0.0.1/test-pages/01-noise-filter.html' };
   window.chrome = {
     runtime: { id: 'test-extension', openOptionsPage: () => {} },
     permissions: { contains: async () => true, request: async () => true },
-    tabs: { query: async () => [window.__tab] },
+    tabs: {
+      query: async () => [window.__tab],
+      onActivated: { addListener: (fn) => window.__listeners.activated.push(fn) },
+      onUpdated: { addListener: () => {} }
+    },
     scripting: { executeScript: async () => [{ result: { text: window.__pageText } }] },
     storage: {
       local: {
@@ -32,6 +38,7 @@ const INIT = (mode) => {
     }
   };
   window.fetch = async (url, init) => {
+    if (window.__aiDelay) await new Promise((r) => setTimeout(r, window.__aiDelay));
     const body = JSON.parse(init.body);
     window.__aiCalls.push({ url, body });
     return {
@@ -169,6 +176,53 @@ test('AC-66 无权限页面：提示清楚、生成 AI 摘要不可用、零发�
     assert.match(await page.locator('#message-block').textContent(), /当前页面不能读取/);
     assert.equal(await page.locator('#ai-bar-hint').textContent(), '当前页面不能读取，不能生成 AI 摘要');
     assert.equal(await page.evaluate(() => window.__aiCalls.length), 0);
+    await context.close();
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('AC-71 确认面板打开期间切换标签：关闭预览且不发送旧页内容', async () => {
+  const { server, baseUrl } = await startServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const { context, page } = await openSidepanel(browser, baseUrl, 'enterprise', textOf('01-noise-filter.html'));
+    await page.locator('#read-btn').click();
+    await page.waitForFunction(() => !document.getElementById('ai-btn').disabled);
+    await page.locator('#ai-btn').click();
+    assert.equal(await page.locator('#confirm-overlay').isVisible(), true);
+    await page.evaluate(() => {
+      window.__tab = { id: 8, title: 'B', url: 'http://127.0.0.1/test-pages/02-multiple-articles.html' };
+      window.__listeners.activated[0]({ tabId: 8 });
+    });
+    await page.waitForFunction(() => document.getElementById('confirm-overlay').hidden);
+    assert.equal(await page.evaluate(() => window.__aiCalls.length), 0, '切页不发送旧页内容');
+    assert.match(await page.locator('#status').textContent(), /已取消发送预览/);
+    await context.close();
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('AC-75 同页重读作废在途 AI 请求：旧响应不插入 AI 卡片', async () => {
+  const { server, baseUrl } = await startServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const { context, page } = await openSidepanel(browser, baseUrl, 'enterprise', textOf('01-noise-filter.html'));
+    await page.locator('#read-btn').click();
+    await page.waitForFunction(() => !document.getElementById('ai-btn').disabled);
+    await page.evaluate(() => { window.__aiDelay = 250; });
+    await page.locator('#ai-btn').click();
+    await page.locator('#confirm-send-btn').click();
+    await page.locator('#read-btn').click();
+    await page.waitForFunction(() => document.getElementById('topic-line').textContent === '员工差旅报销管理办法');
+    await page.waitForFunction(() => window.__aiCalls.length === 1);
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('#ai-card').isVisible(), false, '在途旧响应不得插入 AI 卡片');
+    assert.equal(await page.locator('#ai-text').textContent(), '');
+    assert.equal(await page.locator('#copy-btn').isDisabled(), false, '本地摘要仍可复制');
     await context.close();
   } finally {
     await browser.close();
