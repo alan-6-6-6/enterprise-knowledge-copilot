@@ -15,6 +15,11 @@
       <button id="settings-btn" class="icon-btn" type="button">设置</button>
     </div>
 
+    <div class="ai-bar" id="ai-bar" hidden>
+      <button id="ai-btn" class="btn ai-btn off" type="button" disabled>生成 AI 摘要</button>
+      <span id="ai-bar-hint" class="ai-bar-hint">读取当前页面后可生成 AI 摘要</span>
+    </div>
+
     <div class="scroll" id="content">
       <div class="stale-banner" id="stale-banner" hidden><strong>当前标签页已切换，</strong><div id="stale-text"></div><span class="stale-badge">旧摘要</span></div>
       <div class="state-block loading-block" id="loading-block" hidden>
@@ -69,6 +74,12 @@
         </div>
       </div>
 
+      <div class="card ai-card" id="ai-card" hidden>
+        <div class="ai-notice">AI 生成，请核对原文</div>
+        <div id="ai-constraints"></div>
+        <div class="ai-text" id="ai-text"></div>
+      </div>
+
       <div class="card raw-card" id="raw-card" hidden>
         <div class="raw-title"><span class="dot" style="background:#2563eb"></span>正文文字</div>
         <div class="raw-text" id="raw-text"></div>
@@ -79,7 +90,24 @@
       <div class="meta" id="foot-meta">摘要已生成 · 可点击复制</div>
       <button id="copy-btn" class="btn on" type="button">复制摘要</button>
     </div>
+
+    <div class="confirm-overlay" id="confirm-overlay" hidden>
+      <div class="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="confirm-title" id="confirm-title">发送前预览确认</div>
+        <div class="confirm-warn">内容会发给第三方模型服务商</div>
+        <div class="confirm-label">待发送标题</div>
+        <div class="confirm-title-preview" id="preview-title"></div>
+        <div class="confirm-label">待发送正文（只读，可滚动）</div>
+        <textarea class="confirm-text-preview" id="preview-text" readonly></textarea>
+        <div class="confirm-truncate" id="preview-truncate"></div>
+        <div class="confirm-actions">
+          <button id="confirm-cancel-btn" class="btn btn-cancel" type="button">取消</button>
+          <button id="confirm-send-btn" class="btn on" type="button">确认发送</button>
+        </div>
+      </div>
+    </div>
   </div>
+  <script src="send-guard.js"></script>
   <script src="demo-summary.js"></script>
   <script src="content-extractor.js"></script>
   <script src="summary-rules.js"></script>
