@@ -12,8 +12,22 @@
   let requestId = 0;
   let activeTabId = null;
   const READ_TIMEOUT_MS = 5000;
+  const AI_BACKEND_URL = 'http://127.0.0.1:8787/api/summarize';
   const MODE_LABELS = { local: '本地摘要', enterprise: '企业后端' };
+  const aiBar = document.getElementById('ai-bar');
+  const aiBtn = document.getElementById('ai-btn');
+  const aiBarHint = document.getElementById('ai-bar-hint');
+  const aiCard = document.getElementById('ai-card');
+  const aiText = document.getElementById('ai-text');
+  const confirmOverlay = document.getElementById('confirm-overlay');
+  const previewTitle = document.getElementById('preview-title');
+  const previewText = document.getElementById('preview-text');
+  const previewTruncate = document.getElementById('preview-truncate');
   let mode = 'local';
+  let lastPageText = '';
+  let pendingSend = null;
+  let aiBusy = false;
+  let aiRequestId = 0;
 
   // 仅读取模式选择（字符串），不写正文、摘要或密钥
   async function loadMode() {
@@ -30,6 +44,8 @@
       mode = 'local';
     }
     document.getElementById('mode-label').textContent = MODE_LABELS[mode];
+    aiBar.hidden = mode !== 'enterprise';
+    syncAiButton();
   }
   loadMode();
 
@@ -63,7 +79,7 @@
     for (const id of ['loading-block', 'error-block', 'message-block']) {
       document.getElementById(id).hidden = true;
     }
-    document.querySelectorAll('.topic-card, .summary-card, #raw-card')
+    document.querySelectorAll('.topic-card, .summary-card, #raw-card, #ai-card')
       .forEach((el) => { el.hidden = true; });
     if (kind === 'loading') {
       document.getElementById('loading-block').hidden = false;
@@ -175,13 +191,115 @@
     copyBtn.className = enabled ? 'btn on' : 'btn off';
   }
 
+  function setAiButtonEnabled(enabled, hint) {
+    aiBtn.disabled = !enabled;
+    aiBtn.className = enabled ? 'btn ai-btn on' : 'btn ai-btn off';
+    aiBarHint.textContent = hint || '';
+  }
+
+  function canGenerateAi() {
+    return mode === 'enterprise' && !aiBusy && Boolean(source) && !stale &&
+      Boolean(lastPageText) && hasVisibleSummary();
+  }
+
+  function syncAiButton(hint) {
+    if (mode !== 'enterprise') {
+      setAiButtonEnabled(false, '');
+      return;
+    }
+    if (aiBusy) {
+      setAiButtonEnabled(false, 'AI 摘要生成中…');
+      return;
+    }
+    if (canGenerateAi()) setAiButtonEnabled(true, '点此预览并确认后发送');
+    else setAiButtonEnabled(false, hint || '读取当前页面后可生成 AI 摘要');
+  }
+
+  function openConfirmPanel() {
+    if (!canGenerateAi() || !window.SendGuard) return;
+    pendingSend = window.SendGuard.prepare({ title: source.title, text: lastPageText });
+    previewTitle.textContent = pendingSend.title;
+    previewText.value = pendingSend.text;
+    const notes = [];
+    if (pendingSend.titleTruncated) notes.push(`标题超出 ${window.SendGuard.MAX_TITLE} 字符已截断`);
+    if (pendingSend.textTruncated) notes.push(`正文超出 ${window.SendGuard.MAX_TEXT} 字符已截断`);
+    previewTruncate.textContent = notes.join('；');
+    confirmOverlay.hidden = false;
+  }
+
+  function closeConfirmPanel() {
+    confirmOverlay.hidden = true;
+    pendingSend = null;
+  }
+
+  function aiErrorReason(err) {
+    const code = err && err.message ? err.message : safeErrorType(err);
+    if (code === 'NO_API_KEY' || code === '未配置密钥') return '未配置密钥';
+    if (code === 'QUOTA_EXCEEDED' || code === '今日 AI 调用已达上限，已退回本地摘要') return '今日 AI 调用已达上限';
+    if (code === 'MODEL_TIMEOUT' || code === 'AI 摘要超时，已退回本地摘要') return 'AI 摘要超时';
+    if (code === 'ORIGIN_DENIED') return '后端来源校验未通过';
+    if (code === 'TypeError' || code === 'Failed to fetch') return '后端未启动';
+    return '模型调用失败';
+  }
+
+  async function sendConfirmed() {
+    if (!pendingSend || aiBusy || !canGenerateAi()) return;
+    // 预览与实际发送使用同一份脱敏限长结果，逐字一致
+    const payload = { title: pendingSend.title, text: pendingSend.text };
+    const requestSource = { tabId: source.tabId, url: source.url };
+    const myAiId = aiRequestId;
+    closeConfirmPanel();
+    aiBusy = true;
+    syncAiButton();
+    setCopyEnabled(false, 'AI 摘要生成中…');
+    const startedAt = Date.now();
+    try {
+      const response = await fetch(AI_BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.summary !== 'string' || !data.summary.trim()) {
+        throw new Error(data.error || 'MODEL_ERROR');
+      }
+      if (myAiId !== aiRequestId || stale || !isSameSource(requestSource)) {
+        logEvent('AiSummary', 'SourceChanged', startedAt);
+        return;
+      }
+      setSummaryVisible(false);
+      document.getElementById('raw-card').hidden = true;
+      aiText.textContent = data.summary;
+      aiCard.hidden = false;
+      currentCopy = `${source.title}\n${source.url}\n${data.summary}`;
+      setCopyEnabled(true, '摘要已生成 · 可点击复制');
+      logEvent('AiSummary', 'Ok', startedAt, { chars: data.summary.length });
+    } catch (err) {
+      if (myAiId === aiRequestId && !stale && isSameSource(requestSource)) {
+        showStatus(`AI 摘要生成失败（${aiErrorReason(err)}），已保留本地摘要`, true);
+      }
+      logEvent('AiSummary', 'Failed', startedAt, { errorType: safeErrorType(err) });
+    } finally {
+      if (myAiId !== aiRequestId) return;
+      aiBusy = false;
+      syncAiButton(aiCard.hidden ? '读取当前页面后可生成 AI 摘要' : '已生成 AI 摘要，请重新读取页面更新');
+    }
+  }
+
+  aiBtn.addEventListener('click', openConfirmPanel);
+  document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+    closeConfirmPanel();
+    showStatus('已取消发送，未向后端发送任何内容', false);
+  });
+  document.getElementById('confirm-send-btn').addEventListener('click', sendConfirmed);
+
   function setDim(dimmed) {
-    document.querySelectorAll('#source-card, .topic-card, .summary-card, #raw-card')
+    document.querySelectorAll('#source-card, .topic-card, .summary-card, #raw-card, #ai-card')
       .forEach((el) => el.classList.toggle('dim', dimmed));
   }
 
   function hasVisibleSummary() {
-    return Boolean(source) && Array.from(document.querySelectorAll('.topic-card, .summary-card'))
+    return Boolean(source) && Array.from(document.querySelectorAll('.topic-card, .summary-card, #ai-card'))
       .some((el) => !el.hidden);
   }
 
@@ -194,6 +312,10 @@
   }
 
   function setStale(isStale) {
+    if (isStale && !confirmOverlay.hidden) {
+      closeConfirmPanel();
+      showStatus('当前标签页已切换，已取消发送预览', true);
+    }
     stale = isStale;
     const banner = document.getElementById('stale-banner');
     const showOldSummary = isStale && hasVisibleSummary();
@@ -205,10 +327,13 @@
     setDim(showOldSummary);
     if (isStale) setCopyEnabled(false, showOldSummary ? '旧摘要 · 复制不可用' : '尚未生成摘要 · 复制不可用');
     else if (currentCopy) setCopyEnabled(true, '摘要已生成 · 可点击复制');
+    syncAiButton(isStale ? '当前标签页已切换，请重新读取' : undefined);
   }
 
   function isSameSource(tab) {
-    return Boolean(source && tab && source.tabId === tab.id && source.url === tab.url);
+    if (!source || !tab) return false;
+    const tabId = tab.id !== undefined ? tab.id : tab.tabId;
+    return source.tabId === tabId && source.url === tab.url;
   }
 
   async function syncCurrentTab() {
@@ -236,6 +361,7 @@
   setSource({ title: '尚未读取页面', url: '', readAt: '' });
   setRawText('点击「读取当前页面」读取当前标签页的标题、网址与正文。');
   setCopyEnabled(false, '尚未生成摘要 · 复制不可用');
+  syncAiButton();
 
   // 权限申请直接在按钮 click 事件里发起，不经 service worker 转发
   readBtn.addEventListener('click', async () => {
@@ -244,7 +370,13 @@
     let settled = false;
     const hadSummary = hasVisibleSummary();
     currentCopy = null;
+    lastPageText = '';
     stale = false;
+    // 重新读取时作废在途 AI 请求，避免旧响应在加载态插入 AI 卡片
+    aiRequestId += 1;
+    aiBusy = false;
+    closeConfirmPanel();
+    syncAiButton('读取中…');
     document.getElementById('stale-banner').hidden = true;
     setDim(false);
     setSourceLabel('当前标签页（正在读取）');
@@ -265,6 +397,7 @@
         showStateBlock('message', msg, '');
         setSourceLabel('读取来源（已读取的页面）');
         setCopyEnabled(false, '未获得权限 · 复制不可用');
+        syncAiButton('未获得网站内容权限，不能生成 AI 摘要');
         logEvent('Read', 'PermissionDenied', startedAt);
         return;
       }
@@ -296,6 +429,7 @@
         showStateBlock('message', '当前页面没有可读取的正文内容。', '请换一个包含正文的页面后重试');
         setSourceLabel('读取来源（已读取的页面）');
         setCopyEnabled(false, '空内容 · 复制不可用');
+        syncAiButton('当前页面没有可读取的正文内容');
         logEvent('Read', 'EmptyBody', startedAt, { chars: 0 });
         return;
       }
@@ -307,6 +441,8 @@
       setStale(false);
       showStatus('', false);
       setCopyEnabled(true, '摘要已生成 · 可点击复制');
+      lastPageText = page.text;
+      syncAiButton();
       logEvent('Read', 'Ok', startedAt, { chars: page.text.length });
     } catch (err) {
       if (settled || myId !== requestId) return;
@@ -320,10 +456,12 @@
       if (unreadable) {
         showStateBlock('message', message, '');
         setCopyEnabled(false, '当前页面不能读取 · 复制不可用');
+        syncAiButton('当前页面不能读取，不能生成 AI 摘要');
         logEvent('Read', 'UnreadablePage', startedAt, { errorType });
       } else {
         showStateBlock('error');
         setCopyEnabled(false, '读取失败 · 复制不可用');
+        syncAiButton('读取失败，请重试');
         logEvent('Read', 'Failed', startedAt, { errorType });
       }
     }

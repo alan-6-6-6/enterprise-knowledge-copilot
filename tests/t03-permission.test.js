@@ -142,14 +142,20 @@ test('注入失败：显示读取失败，不误报为空页', async () => {
   dom.window.close();
 });
 
-test('不联网、不落盘正文：读取脚本无任何存储调用，侧边栏仅读模式选择', () => {
-  for (const rel of ['src/page-reader.js', 'src/sidepanel.js']) {
-    const code = read(rel);
-    assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(code), `${rel} 不得联网`);
-    assert.ok(!/localStorage|sessionStorage|IndexedDB/.test(code), `${rel} 不得落盘`);
-  }
-  assert.ok(!/chrome\.storage/.test(read('src/page-reader.js')), 'page-reader.js 不得调用存储');
+test('不联网、不落盘正文：读取脚本无任何存储调用，侧边栏仅读模式选择，企业后端模式仅连接本机后端', () => {
+  const reader = read('src/page-reader.js');
+  assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(reader), 'page-reader.js 不得联网');
+  assert.ok(!/localStorage|sessionStorage|IndexedDB/.test(reader), 'page-reader.js 不得落盘');
+  assert.ok(!/chrome\.storage/.test(reader), 'page-reader.js 不得调用存储');
+
   const sidepanel = read('src/sidepanel.js');
   assert.match(sidepanel, /chrome\.storage\.local\.get\(['"]mode['"]/);
   assert.ok(!/chrome\.storage\.local\.set/.test(sidepanel), '侧边栏只读模式，不写存储');
+  assert.ok(!/localStorage|sessionStorage|IndexedDB/.test(sidepanel), '侧边栏不得落盘');
+  // 第 2 轮企业后端模式：仅一处向本机后端的请求，不直连任何第三方
+  const fetches = sidepanel.match(/fetch\([^)]*\)/g) || [];
+  assert.equal(fetches.length, 1);
+  assert.match(fetches[0], /AI_BACKEND_URL/);
+  assert.match(sidepanel, /AI_BACKEND_URL = ['"]http:\/\/127\.0\.0\.1:8787\/api\/summarize['"]/);
+  assert.ok(!/XMLHttpRequest|WebSocket|sendBeacon/.test(sidepanel));
 });

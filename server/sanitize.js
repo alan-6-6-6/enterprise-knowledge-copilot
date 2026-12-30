@@ -36,9 +36,10 @@ function escapeDelimiters(text) {
 function sanitizeInput(input) {
   const titleRaw = limitChars(input && input.title, MAX_TITLE);
   const textRaw = limitChars(input && input.text, MAX_TEXT);
+  // 限长 → 去定界符 → 脱敏 → 再限长，与前端 src/send-guard.js 保持一致
   return {
-    title: redact(escapeDelimiters(titleRaw.text)),
-    text: redact(escapeDelimiters(textRaw.text)),
+    title: limitChars(redact(escapeDelimiters(titleRaw.text)), MAX_TITLE).text,
+    text: limitChars(redact(escapeDelimiters(textRaw.text)), MAX_TEXT).text,
     titleTruncated: titleRaw.truncated,
     textTruncated: textRaw.truncated,
     titleLength: titleRaw.length,
