@@ -2,16 +2,20 @@
   "manifest_version": 3,
   "name": "Enterprise Knowledge Copilot",
   "version": "0.1.0",
-  "description": "本地规则的 Chrome 侧边栏摘要扩展",
+  "description": "本地规则的 Chrome 侧边栏摘要扩展，可选企业后端摘要模式",
   "action": {
     "default_title": "打开侧边栏摘要"
   },
   "side_panel": {
     "default_path": "sidepanel.html"
   },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "background": {
     "service_worker": "service-worker.js"
   },
-  "permissions": ["sidePanel", "scripting"],
+  "permissions": ["sidePanel", "scripting", "storage"],
   "optional_host_permissions": ["<all_urls>"]
 }

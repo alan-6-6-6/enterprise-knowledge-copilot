@@ -13,6 +13,7 @@ if (manifest.manifest_version !== 3) {
 }
 const entryFiles = [
   manifest.side_panel && manifest.side_panel.default_path,
+  manifest.options_ui && manifest.options_ui.page,
   manifest.background && manifest.background.service_worker
 ].filter(Boolean);
 for (const rel of entryFiles) {

@@ -48,9 +48,10 @@ function createExtensionDom(overrides = {}) {
 
 test('改良版 C 权限：安装时不请求 host，点击时才由侧边栏直接申请', () => {
   const manifest = JSON.parse(read('src/manifest.json'));
-  assert.deepEqual(manifest.permissions, ['sidePanel', 'scripting']);
+  assert.deepEqual(manifest.permissions, ['sidePanel', 'scripting', 'storage']);
   assert.deepEqual(manifest.optional_host_permissions, ['<all_urls>']);
   assert.ok(!manifest.permissions.includes('<all_urls>'));
+  assert.equal(manifest.options_ui.page, 'options.html');
 
   const sw = read('src/service-worker.js');
   assert.ok(!/permissions\.request|permissions\.contains/.test(sw), 'service worker 不得转发权限申请');
@@ -141,10 +142,14 @@ test('注入失败：显示读取失败，不误报为空页', async () => {
   dom.window.close();
 });
 
-test('不联网、不落盘：读取与侧边栏脚本无网络或存储调用', () => {
+test('不联网、不落盘正文：读取脚本无任何存储调用，侧边栏仅读模式选择', () => {
   for (const rel of ['src/page-reader.js', 'src/sidepanel.js']) {
     const code = read(rel);
     assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(code), `${rel} 不得联网`);
-    assert.ok(!/chrome\.storage|localStorage|sessionStorage|IndexedDB/.test(code), `${rel} 不得落盘`);
+    assert.ok(!/localStorage|sessionStorage|IndexedDB/.test(code), `${rel} 不得落盘`);
   }
+  assert.ok(!/chrome\.storage/.test(read('src/page-reader.js')), 'page-reader.js 不得调用存储');
+  const sidepanel = read('src/sidepanel.js');
+  assert.match(sidepanel, /chrome\.storage\.local\.get\(['"]mode['"]/);
+  assert.ok(!/chrome\.storage\.local\.set/.test(sidepanel), '侧边栏只读模式，不写存储');
 });
