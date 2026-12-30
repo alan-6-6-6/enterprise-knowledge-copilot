@@ -182,6 +182,19 @@
     };
   }
 
+  // AI 摘要上方保留的禁令原句：去重、按原文顺序，与本地规则同一句切分与判定口径
+  function buildConstraints(text) {
+    const seen = new Set();
+    const items = [];
+    for (const entry of splitSentencesWithMeta(text)) {
+      const s = entry.text;
+      if (!PROHIBIT.test(s) || seen.has(s)) continue;
+      seen.add(s);
+      items.push({ text: s, constraint: true });
+    }
+    return items;
+  }
+
   // 复制文本：标题 + 网址 + 四部分，顺序与文字均与屏幕一致，不含徽标文字
   function buildCopyText(page, summary) {
     const lines = [];
@@ -206,6 +219,7 @@
   }
 
   return {
+    buildConstraints,
     buildCopyText,
     EMPTY_NEXT_STEPS, EXTRA_NEXT_STEPS, EMPTY_TOPIC, EMPTY_KEY_POINTS, EXTRA_KEY_POINTS,
     EMPTY_NUMBERS, EXTRA_NUMBERS,
