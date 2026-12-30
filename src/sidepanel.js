@@ -28,6 +28,8 @@
   let pendingSend = null;
   let aiBusy = false;
   let aiRequestId = 0;
+  let aiConstraints = [];
+  let aiSwitchStatus = false;
 
   // 仅读取模式选择（字符串），不写正文、摘要或密钥
   async function loadMode() {
@@ -164,8 +166,38 @@
   }
 
   // 四部分固定规则齐备，按 C 版顺序渲染；复制文本与屏幕内容同源
+  // AI 摘要上方保留本地规则识别的含「不得/禁止」原句（去重、按原文顺序），红框 +「重点」徽标
+  function renderAiConstraints(text) {
+    const host = document.getElementById('ai-constraints');
+    host.replaceChildren();
+    const items = window.SummaryRules.buildConstraints(text);
+    aiConstraints = items.map((item) => item.text);
+    if (!items.length) return;
+    const box = document.createElement('div');
+    box.className = 'ai-constraint-box';
+    const label = document.createElement('div');
+    label.className = 'ai-constraint-label';
+    label.textContent = '原文禁令（不得/禁止）';
+    box.appendChild(label);
+    const ul = document.createElement('ul');
+    ul.className = 'ai-constraint-list';
+    for (const item of items) {
+      const li = document.createElement('li');
+      li.className = 'constraint';
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = '重点';
+      li.appendChild(badge);
+      li.appendChild(document.createTextNode(item.text));
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+    host.appendChild(box);
+  }
+
   function renderSummary(page) {
     const rules = window.SummaryRules;
+    aiConstraints = rules.buildConstraints(page.text).map((item) => item.text);
     const key = rules.buildKeyPoints(page);
     const nums = rules.buildNumbers(page);
     const next = rules.buildNextSteps(page.text);
@@ -232,14 +264,14 @@
     pendingSend = null;
   }
 
-  function aiErrorReason(err) {
-    const code = err && err.message ? err.message : safeErrorType(err);
-    if (code === 'NO_API_KEY' || code === '未配置密钥') return '未配置密钥';
-    if (code === 'QUOTA_EXCEEDED' || code === '今日 AI 调用已达上限，已退回本地摘要') return '今日 AI 调用已达上限';
-    if (code === 'MODEL_TIMEOUT' || code === 'AI 摘要超时，已退回本地摘要') return 'AI 摘要超时';
-    if (code === 'ORIGIN_DENIED') return '后端来源校验未通过';
-    if (code === 'TypeError' || code === 'Failed to fetch') return '后端未启动';
-    return '模型调用失败';
+  function aiFallbackReason(err) {
+    const code = (err && err.code) || (err && err.name) || '';
+    if (code === 'NO_API_KEY') return '未配置密钥，已退回本地摘要';
+    if (code === 'MODEL_TIMEOUT') return 'AI 摘要超时，已退回本地摘要';
+    if (code === 'QUOTA_EXCEEDED') return '今日 AI 调用已达上限，已退回本地摘要';
+    if (code === 'ORIGIN_DENIED') return '后端来源校验未通过，已退回本地摘要';
+    if (code === 'TypeError') return '后端未启动，已退回本地摘要';
+    return '模型调用失败，已退回本地摘要';
   }
 
   async function sendConfirmed() {
@@ -261,7 +293,8 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || typeof data.summary !== 'string' || !data.summary.trim()) {
-        throw new Error(data.error || 'MODEL_ERROR');
+        const code = data.error || 'MODEL_ERROR';
+        throw Object.assign(new Error(code), { code });
       }
       if (myAiId !== aiRequestId || stale || !isSameSource(requestSource)) {
         logEvent('AiSummary', 'SourceChanged', startedAt);
@@ -269,16 +302,25 @@
       }
       setSummaryVisible(false);
       document.getElementById('raw-card').hidden = true;
+      renderAiConstraints(lastPageText);
       aiText.textContent = data.summary;
       aiCard.hidden = false;
-      currentCopy = `${source.title}\n${source.url}\n${data.summary}`;
+      const copyLines = [`标题：${source.title}`, `网址：${source.url}`, ''];
+      if (aiConstraints.length) copyLines.push(...aiConstraints, '');
+      copyLines.push(data.summary);
+      currentCopy = copyLines.join('\n');
       setCopyEnabled(true, '摘要已生成 · 可点击复制');
       logEvent('AiSummary', 'Ok', startedAt, { chars: data.summary.length });
     } catch (err) {
       if (myAiId === aiRequestId && !stale && isSameSource(requestSource)) {
-        showStatus(`AI 摘要生成失败（${aiErrorReason(err)}），已保留本地摘要`, true);
+        // 退回本地四部分摘要并说明具体原因，保持可复制
+        aiCard.hidden = true;
+        setSummaryVisible(true);
+        showStatus(aiFallbackReason(err), true);
+        setCopyEnabled(true, '摘要已生成 · 可点击复制');
+        syncAiButton();
       }
-      logEvent('AiSummary', 'Failed', startedAt, { errorType: safeErrorType(err) });
+      logEvent('AiSummary', 'Fallback', startedAt, { errorType: safeErrorType(err) });
     } finally {
       if (myAiId !== aiRequestId) return;
       aiBusy = false;
@@ -312,9 +354,19 @@
   }
 
   function setStale(isStale) {
-    if (isStale && !confirmOverlay.hidden) {
-      closeConfirmPanel();
-      showStatus('当前标签页已切换，已取消发送预览', true);
+    if (isStale) {
+      if (!confirmOverlay.hidden) {
+        closeConfirmPanel();
+        showStatus('当前标签页已切换，已取消发送预览', true);
+      }
+      // 切页或当前页跳转网址时立即作废在途 AI 请求并结束加载态；
+      // 保留已显示的摘要用于旧摘要降级，切回原页且网址未变时恢复
+      if (aiBusy) {
+        aiRequestId += 1;
+        aiBusy = false;
+        aiSwitchStatus = true;
+        showStatus('当前标签页已切换，已结束 AI 摘要生成', true);
+      }
     }
     stale = isStale;
     const banner = document.getElementById('stale-banner');
@@ -326,7 +378,13 @@
     }
     setDim(showOldSummary);
     if (isStale) setCopyEnabled(false, showOldSummary ? '旧摘要 · 复制不可用' : '尚未生成摘要 · 复制不可用');
-    else if (currentCopy) setCopyEnabled(true, '摘要已生成 · 可点击复制');
+    else {
+      if (currentCopy) setCopyEnabled(true, '摘要已生成 · 可点击复制');
+      if (aiSwitchStatus) {
+        aiSwitchStatus = false;
+        showStatus('', false);
+      }
+    }
     syncAiButton(isStale ? '当前标签页已切换，请重新读取' : undefined);
   }
 
