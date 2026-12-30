@@ -21,6 +21,16 @@ test('AC-70 后端配置：仅绑定 127.0.0.1，密钥与扩展 ID 无默认值
   assert.equal(loadConfig({ env: {}, runtimeEnv: {} }).mockMode, false);
   assert.equal(loadConfig({ env: {}, runtimeEnv: {} }).modelTimeoutMs, 15000);
   assert.equal(DEFAULT_MODEL_TIMEOUT_MS, 15000);
+  assert.equal(loadConfig({ env: { PORT: '8787.5', MODEL_TIMEOUT_MS: '60.5' }, runtimeEnv: {} }).port, 8787);
+  assert.equal(loadConfig({ env: { PORT: '8787.5', MODEL_TIMEOUT_MS: '60.5' }, runtimeEnv: {} }).modelTimeoutMs, 15000);
+  assert.equal(loadConfig({
+    env: {},
+    runtimeEnv: { DEEPSEEK_API_KEY: 'env-should-not-override', ALLOWED_EXTENSION_ID: 'env-ext' }
+  }).apiKey, '');
+  assert.equal(loadConfig({
+    env: {},
+    runtimeEnv: { DEEPSEEK_API_KEY: 'env-should-not-override', ALLOWED_EXTENSION_ID: 'env-ext' }
+  }).allowedExtensionId, '');
 
   const cfg = loadConfig({
     env: {

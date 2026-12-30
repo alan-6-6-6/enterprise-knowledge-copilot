@@ -121,17 +121,25 @@ function createServer(options = {}) {
   function readBody(req) {
     return new Promise((resolve, reject) => {
       let size = 0;
+      let tooLarge = false;
       const chunks = [];
       req.on('data', (chunk) => {
         size += chunk.length;
         if (size > MAX_BODY_BYTES) {
-          reject(Object.assign(new Error('PayloadTooLarge'), { code: 'PAYLOAD_TOO_LARGE' }));
-          req.destroy();
+          tooLarge = true;
+          chunks.length = 0;
           return;
         }
-        chunks.push(chunk);
+        if (!tooLarge) chunks.push(chunk);
       });
-      req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      // 超限后继续消费完请求体再回 413 JSON，避免直接断开导致客户端拿不到状态码
+      req.on('end', () => {
+        if (tooLarge) {
+          reject(Object.assign(new Error('PayloadTooLarge'), { code: 'PAYLOAD_TOO_LARGE' }));
+        } else {
+          resolve(Buffer.concat(chunks).toString('utf8'));
+        }
+      });
       req.on('error', reject);
     });
   }
@@ -182,6 +190,7 @@ function createServer(options = {}) {
     try {
       if (config.mockMode) {
         if (trigger === 'quota') {
+          // 模拟当日额度已用满：同进程后续模拟请求同样被拒，便于稳定复现 AC-80
           usage.day = formatDay();
           usage.count = dailyLimit;
           safeLog('Mock', 'QUOTA_EXCEEDED', startedAt, { chars });

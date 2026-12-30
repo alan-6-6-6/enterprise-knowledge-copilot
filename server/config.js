@@ -48,13 +48,14 @@ function loadConfig(options = {}) {
   return {
     // 仅监听回环地址，不允许通过 .env 或环境变量改成 0.0.0.0
     host: '127.0.0.1',
-    port: Number.isFinite(port) && port >= 0 && port <= 65535 ? port : 8787,
-    allowedExtensionId: String(runtimeEnv.ALLOWED_EXTENSION_ID || fileValues.ALLOWED_EXTENSION_ID || '').trim(),
-    apiKey: String(runtimeEnv.DEEPSEEK_API_KEY || fileValues.DEEPSEEK_API_KEY || '').trim(),
+    port: Number.isInteger(port) && port >= 0 && port <= 65535 ? port : 8787,
+    // 密钥与允许扩展 ID 只从本机 .env 读取，不接受环境变量覆盖
+    allowedExtensionId: String(fileValues.ALLOWED_EXTENSION_ID || '').trim(),
+    apiKey: String(fileValues.DEEPSEEK_API_KEY || '').trim(),
     baseUrl: String(get('BASE_URL')).replace(/\/+$/, ''),
     model: String(get('MODEL')),
     mockMode: get('MOCK_MODE') === '1',
-    modelTimeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_MODEL_TIMEOUT_MS
+    modelTimeoutMs: Number.isInteger(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_MODEL_TIMEOUT_MS
   };
 }
 
